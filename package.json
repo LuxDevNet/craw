@@ -1,6 +1,6 @@
 {
   "name": "@agnamo/craw",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Craw base host and plugin endpoint runtime for public-page scraping.",
   "type": "module",
   "license": "MIT",
