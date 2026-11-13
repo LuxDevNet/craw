@@ -17,16 +17,13 @@
     "node": ">=20.12"
   },
   "bin": {
-    "craw": "./bin/craw.js"
+    "craw": "bin/craw.js"
   },
   "files": [
-    ".actor",
     "bin",
     "scripts",
     "src",
     "site",
-    "workers",
-    "wrangler.jsonc",
     "README.md"
   ],
   "publishConfig": {
@@ -54,21 +51,25 @@
     "deploy:site": "node scripts/deploy-site.mjs"
   },
   "dependencies": {
-    "apify": "^3.7.2",
     "cheerio": "^1.2.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
+    "apify": "^3.7.2",
     "apify-client": "^2.25.0"
   },
   "peerDependenciesMeta": {
+    "apify": {
+      "optional": true
+    },
     "apify-client": {
       "optional": true
     }
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
+    "apify": "^3.7.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.7",

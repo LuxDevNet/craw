@@ -27,6 +27,12 @@ function errorsByClass(errors: { class: string; url: string; message: string }[]
   return grouped;
 }
 
+export function toCardPath(filePath: string, cwd = process.cwd()): string {
+  const relative = path.relative(cwd, filePath);
+  const normalized = relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? relative : filePath;
+  return normalized.split(path.sep).join("/");
+}
+
 export function validateScrapeUrls(urls: string[], route?: string): string | undefined {
   if (urls.length === 0) return "scrape requires at least one URL";
   if (route === "search") return undefined;
@@ -106,8 +112,12 @@ export async function dispatchScrape(
   const card = buildCardResult({
     taskId: `${pluginId}:scrape`,
     status: result.records.length === 0 ? "error" : result.errors.length > 0 ? "partial" : "ok",
-    filesChanged: [inputPath, contextPath, jsonlPath, cardPath],
-    outputs: { jsonl: jsonlPath, context: contextPath, card: cardPath },
+    filesChanged: [inputPath, contextPath, jsonlPath, cardPath].map((file) => toCardPath(file)),
+    outputs: {
+      jsonl: toCardPath(jsonlPath),
+      context: toCardPath(contextPath),
+      card: toCardPath(cardPath),
+    },
   });
   await fs.writeFile(cardPath, JSON.stringify(card, null, 2), "utf-8");
   return {

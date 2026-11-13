@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { executeSlash } from "../src/cli/interactive.ts";
-import { dispatchScrape } from "../src/dispatch.ts";
+import { dispatchScrape, toCardPath } from "../src/dispatch.ts";
 import { getPlugin } from "../src/plugin.ts";
 
 let tmpDirs: string[] = [];
@@ -14,6 +14,12 @@ afterEach(async () => {
 });
 
 describe("plugin dispatch", () => {
+  it("stores CARD paths relative to cwd", () => {
+    const cwd = process.cwd();
+    const abs = path.join(cwd, "storage", "key_value_stores", "default", "CARD.json");
+    expect(toCardPath(abs, cwd)).toBe("storage/key_value_stores/default/CARD.json");
+  });
+
   it("loads host, firecrawl, and brightdata scrape hooks", () => {
     expect(getPlugin("craw")?.scrape).toEqual(expect.any(Function));
     expect(getPlugin("firecrawl")?.scrape).toEqual(expect.any(Function));
@@ -41,6 +47,17 @@ describe("plugin dispatch", () => {
       const card = JSON.parse(await readFile(path.join(cwd, "storage/key_value_stores/default/CARD.json"), "utf8"));
       expect(card.taskId).toBe("craw:scrape");
       expect(card.status).toBe("ok");
+      expect(card.filesChanged).toEqual([
+        "storage/key_value_stores/default/INPUT.json",
+        "storage/key_value_stores/default/CONTEXT.json",
+        "storage/datasets/default/stream.jsonl",
+        "storage/key_value_stores/default/CARD.json",
+      ]);
+      expect(card.outputs).toEqual({
+        jsonl: "storage/datasets/default/stream.jsonl",
+        context: "storage/key_value_stores/default/CONTEXT.json",
+        card: "storage/key_value_stores/default/CARD.json",
+      });
     } finally {
       globalThis.fetch = originalFetch;
       process.chdir(previous);

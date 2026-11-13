@@ -49,11 +49,11 @@ USAGE:
   craw help                  Show this help message
 
 EXAMPLES:
-  npx @agnamo/craw scrape https://example.com
-  npx @agnamo/craw scrape --plugin firecrawl --schema schema.json https://example.com
-  npx @agnamo/craw scrape --route brightdata https://example.com
-  npx @agnamo/craw firecrawl scrape https://example.com
-  npx @agnamo/craw plugins --json
+  node bin/craw.js scrape https://example.com
+  node bin/craw.js scrape --plugin firecrawl --schema schema.json https://example.com
+  node bin/craw.js scrape --route brightdata https://example.com
+  node bin/craw.js firecrawl scrape https://example.com
+  node bin/craw.js plugins --json
 `);
 }
 
@@ -82,6 +82,10 @@ async function handlePluginsCommand(flags: Record<string, unknown>) {
 async function main() {
   const { flags, positional } = parseArgs(process.argv.slice(2));
   const command = positional[0]?.toLowerCase();
+  if (flags.help || flags.h || command === "help") {
+    printHelp();
+    return;
+  }
   if (!command) {
     await runInteractive({ manifests: await discoverPlugins() });
     return;

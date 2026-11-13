@@ -6,12 +6,12 @@ The Actor accepts explicit page URLs only. Remote URL-list files (`requestsFromU
 
 ## Why use Craw?
 
-Use Craw when you want a small, repeatable fetch of public pages with a stable record shape.
+Use Craw when you want a small, repeatable fetch of public pages with a stable record shape. This Actor is a private owner convenience, not a Store listing.
 
 - **PageRecord output** with `url`, `title`, `text`, `kind`, `extractedBy`, `terms`, and `retrievedAt`.
 - **Apify dataset and key-value store**, so you can schedule runs, download JSON or CSV, and read a `CONTEXT` summary.
 - **Low memory.** The default allocation is 256 MB, and the Actor refuses allocations above 1024 MB.
-- **Optional jobs plugin.** Board-specific collection stays on `@agnamo/craw-jobs` (unjobbed). You add that plugin when you want it. This listing does not start it.
+- **Optional jobs plugin.** Board-specific collection stays on unjobbed. You add that plugin when you want it. This Actor does not start it.
 - **Optional delegate.** If you install `apify-client` yourself and pass an Actor id, a token, and `maxTotalChargeUsd`, `callOptInActor` can call that Actor. The template entrypoint never imports that function.
 
 ## What data can Craw extract?
@@ -77,7 +77,7 @@ There is no proxy field, no browser field, and no board list on this Actor.
 
 ## Opt-in job plugins
 
-The first Store listing is this public-page template. The jobs vertical is a second package, `@agnamo/craw-jobs` / unjobbed, and it is a plugin manifest on the host rather than the default Actor.
+This Actor is a private public-page template. The jobs vertical is a second package, unjobbed, and it is a plugin manifest on the host rather than the default Actor.
 
 When that plugin runs, its default source list is the cold group of public APIs and feeds: RemoteOK, Remotive, Himalayas, We Work Remotely, Hacker News "Who is hiring", Greenhouse, Lever, Ashby, SmartRecruiters, Jobvite, Workable, Breezy, and Recruitee.
 
@@ -91,14 +91,7 @@ No third-party Store Actor id is built in. A delegate call has to name the Actor
 
 ### How do I deploy this Actor?
 
-Publish only after `apify info` shows an authenticated account and you intend to deploy. From this directory:
-
-```bash
-apify login
-apify push
-```
-
-After the build exists, set the Actor permission level to `LIMITED_PERMISSIONS` in Apify Console. That level is an Actor property (`actorPermissionLevel`). It is not a field in `actor.json`. Keep runs at or below the `maxTotalChargeUsd` cap.
+This Actor stays private. Do not Store-list it, do not set `isPublic` true, and do not push it from day-to-day work. After a build exists, keep the Actor permission level at `LIMITED_PERMISSIONS` in Apify Console. That level is an Actor property (`actorPermissionLevel`). It is not a field in `actor.json`. Keep runs at or below the `maxTotalChargeUsd` cap.
 
 ### What does a challenge page produce?
 

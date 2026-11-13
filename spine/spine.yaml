@@ -1,0 +1,89 @@
+schemaVersion: 1
+id: craw
+label: craw spine
+activeComposition: default
+catalogs:
+  features: "#/features"
+  functions: "#/functions"
+  objects: "#/objects"
+  connections: "#/connections"
+policies:
+  source: README and the docs cited in OBJECTIVE.md
+compositions:
+  default: this package
+versions:
+  spine: 1.0.0
+platforms:
+  - "Node >=20.12"
+  - optional Apify actor, private
+dependencies:
+  - cheerio
+  - tsx
+  - zod
+  - apify optional peer
+  - apify-client optional peer
+features:
+  - craw scrape (live)
+  - Interactive TUI (live)
+  - craw doctor (live)
+  - craw plugins --json (live)
+  - craw firecrawl scrape (live)
+  - Bright Data route (live only as --route brightdata; not automatic)
+  - SearXNG --route search (live; localhost URL only)
+  - Plugin manifest
+  - Static site in site/
+functions:
+  - name: craw
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw scrape
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw scrape --schema
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw scrape --route brightdata
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw scrape --route search
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw doctor
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw plugins --json
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+  - name: craw firecrawl scrape
+    status: live
+    note: Live in this working tree. 0.1.0 is not on npm.
+objects:
+  - stream.jsonl, CONTEXT.json, and CARD.json
+  - "CrawPlugin manifest: id, name, title, description, version, npmName, kind, endpoints, vertical, license"
+  - site/plugins.json mirror of craw plugins --json
+  - "Platforms: Node >=20.12; optional Apify actor, private"
+  - "Dependencies: cheerio, tsx, zod; apify and apify-client optional peers"
+  - "docs/ludvig.json: strict Ludvig theme; colors and fonts only from site/styles.css; other strings empty"
+  - "@agnamo/craw 0.1.0 is not on npm"
+connections:
+  - from: craw scrape
+    to: public page
+    how: Local cheerio extraction first.
+  - from: craw scrape --schema
+    to: Firecrawl
+    how: Only after local JSON-LD, embedded JSON, and RSS fail, and only if a key or local URL is set.
+  - from: --route brightdata
+    to: Bright Data Unlocker
+    how: Explicit route. Never an automatic upgrade of a 403.
+  - from: --route search
+    to: SearXNG
+    how: Localhost URL only.
+  - from: vertical plugins
+    to: this host
+    how: unjobbed is the jobs plugin.
+  - from: site/styles.css
+    to: docs/ludvig.json
+    how: Theme file for this package. Tokens use only colors and fonts already in site/styles.css. Fields with no existing value are empty strings.
+  - from: "@agnamo/craw 0.1.0"
+    to: npm
+    how: Not on npm. The registry is 404. publishConfig.access is public, but this package is not published.

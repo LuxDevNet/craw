@@ -1,7 +1,18 @@
-import { Actor } from "apify";
 import { parseActorInput } from "./actor/input.ts";
 import { buildContext } from "./output/context.ts";
 import { scrape } from "./template/scrape.ts";
+
+async function loadActor() {
+  try {
+    return await import("apify");
+  } catch {
+    throw new Error(
+      "Actor entry requires the optional peer `apify`. For local scrape: node bin/craw.js scrape <url>",
+    );
+  }
+}
+
+const { Actor } = await loadActor();
 
 function errorsByClass(errors: { class: string; url: string; message: string }[]): Record<string, string[]> {
   const grouped: Record<string, string[]> = {};

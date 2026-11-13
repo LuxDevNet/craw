@@ -4,15 +4,18 @@ Craw is the base host for Agnamo scraping packages. The host owns the generic pu
 
 ## Use
 
+Local scrape does not need Apify, an Apify token, or the Apify SDK. Runtime CLI dependencies are `cheerio`, `tsx`, and `zod`. `apify` is an optional peer for the private Actor entry only.
+
 ```bash
-npx @agnamo/craw
-npx @agnamo/craw scrape https://example.com
-npx @agnamo/craw scrape --schema schema.json https://example.com
-npx @agnamo/craw scrape --route brightdata https://example.com
-npx @agnamo/craw scrape --route search "site:example.com docs"
-npx @agnamo/craw doctor
-npx @agnamo/craw plugins --json
-npx @agnamo/craw firecrawl scrape https://example.com
+npm install
+node bin/craw.js
+node bin/craw.js scrape https://example.com
+node bin/craw.js scrape --schema schema.json https://example.com
+node bin/craw.js scrape --route brightdata https://example.com
+node bin/craw.js scrape --route search "site:example.com docs"
+node bin/craw.js doctor
+node bin/craw.js plugins --json
+node bin/craw.js firecrawl scrape https://example.com
 ```
 
 `craw` with no arguments opens the interactive TUI. Use `p` for the command palette, `/` for slash commands, click or arrows to move, Enter to run, `l` for plugin menus, and `q` to quit. `/scrape <url>` runs the host scraper in place.
@@ -110,7 +113,7 @@ Host, Firecrawl, and Bright Data register as loadable plugins with `scrape`/`doc
 ## Sync
 
 - GitHub repo: https://github.com/LuxDevNet/craw
-- npm package: `@agnamo/craw`
+- npm package: `@agnamo/craw` is not on the registry yet. Use this checkout and `node bin/craw.js` until publish exists.
 - Cloudflare public site: https://agnamo-craw.agnamo.workers.dev
 
 The Cloudflare site serves static files from `site/` through Worker `agnamo-craw` and R2 bucket `agnamo-craw`. `GET /plugins.json` exposes the Craw plugin manifest feed for marketplace discovery.
@@ -121,24 +124,24 @@ Deploy the site and Worker with one command:
 npm run deploy:site
 ```
 
-## Apify Actor
+## Apify Actor (optional, private)
 
-The generic Store Actor lives in `.actor/`. `src/main.ts` wraps the public-page template with `Actor.init()`, `Actor.getInput()`, `Actor.pushData()`, and `Actor.exit()`. Input is `startUrls` plus page, record, and `maxTotalChargeUsd` caps. Output is a PageRecord dataset and a `CONTEXT` key-value record.
+Apify is optional convenience, not the product. The owner Actor `luxdev/craw` is private (`isPublic` false, limited permissions, source hidden). It is not a Store listing and it is not public.
 
-Job collection is the `@agnamo/craw-jobs` plugin (unjobbed), published separately from this template. Its cold APIs and feeds are that plugin's default source list. These source ids stay opt-in on the jobs plugin and are not selected by the Craw Actor: `linkedin`, `indeed`, `glassdoor`, `upwork`, `ziprecruiter`, `simplyhired`, `monster`, `wellfound`, `builtin`, `dice`, `workday`.
+`.actor/` plus `src/main.ts` wrap the same public-page template with `Actor.init()`, `Actor.getInput()`, `Actor.pushData()`, and `Actor.exit()`. The Actor image installs `apify` after `npm ci`. Input is `startUrls` plus page, record, and `maxTotalChargeUsd` caps. Output is a PageRecord dataset and a `CONTEXT` key-value record.
 
-`callOptInActor` in `src/routing/delegate.ts` is an optional `apify-client` path. It requires an explicit Actor id, `APIFY_TOKEN`, and `maxTotalChargeUsd`. The template entrypoint does not call it. `apify-client` is an optional peer dependency.
+Job collection is the unjobbed jobs plugin, loaded from a local checkout or a future `@agnamo/craw-jobs` package. Its cold APIs and feeds are that plugin's default source list. These source ids stay opt-in on the jobs plugin and are not selected by the Craw Actor: `linkedin`, `indeed`, `glassdoor`, `upwork`, `ziprecruiter`, `simplyhired`, `monster`, `wellfound`, `builtin`, `dice`, `workday`.
 
-Local run:
+`callOptInActor` in `src/routing/delegate.ts` is an optional `apify-client` path. It requires an explicit Actor id, `APIFY_TOKEN`, and `maxTotalChargeUsd`. The template entrypoint does not call it. `apify` and `apify-client` are optional peer dependencies.
+
+Owner-only platform run from this checkout (does not publish or Store-list):
 
 ```bash
 apify run --purge --input-file ./input.example.json
 ```
 
-Deploy only after `apify login` succeeds and you want the Actor on the platform: `apify push`, then set Console permission level `LIMITED_PERMISSIONS`.
+Do not `apify push`, set `isPublic` true, or Store-list this Actor from day-to-day work. Keep it private.
 
 ## Publish
 
-```bash
-npm publish --access public
-```
+The npm package is not published yet. When an org token that can create `@agnamo/craw` exists, publish from this checkout. Until then, run `node bin/craw.js`.
