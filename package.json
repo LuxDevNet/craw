@@ -1,7 +1,7 @@
 {
   "name": "@agnamo/craw",
-  "version": "0.1.0",
-  "description": "Craw base host and plugin endpoint runtime for public-page scraping.",
+  "version": "0.2.1",
+  "description": "Collect public pages and work with structured data from your terminal, browser or MCP client.",
   "type": "module",
   "license": "MIT",
   "author": "LuxDevNet",
@@ -14,7 +14,7 @@
     "plugins": []
   },
   "engines": {
-    "node": ">=20.12"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "bin": {
     "craw": "./bin/craw.js"
@@ -35,7 +35,8 @@
     "ludvig",
     "docs",
     "oujiji",
-    "!cli/companion/target"
+    "!cli/companion/target",
+    "native"
   ],
   "publishConfig": {
     "access": "public"
@@ -66,7 +67,10 @@
     "apify": "^3.7.2",
     "cheerio": "^1.2.0",
     "tsx": "^4.23.15",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "noa-agent": "0.2.1",
+    "@agnamo/cognitium": "0.3.0",
+    "@agnamo/kirby": "0.3.1"
   },
   "peerDependencies": {
     "apify-client": "^2.25.0"

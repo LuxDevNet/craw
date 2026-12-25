@@ -1,0 +1,29 @@
+name: Validate dependency resolution
+on:
+  push:
+    branches: [release/craw-0.2.0]
+    paths: [.github/workflows/resolve.yml]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: boat-small
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: cp package-lock.json /tmp/craw-before-$GITHUB_RUN_ID.json && npm install --package-lock-only --ignore-scripts --no-fund
+      - run: |
+          node - <<'JS'
+          const old=require('/tmp/craw-before-'+process.env.GITHUB_RUN_ID+'.json').packages
+          const pkgs=require('./package-lock.json').packages
+          for(const k of new Set([...Object.keys(pkgs),...Object.keys(old)])){
+            if(JSON.stringify(old[k])!==JSON.stringify(pkgs[k]))console.log('LOCK_ENTRY '+JSON.stringify([k,pkgs[k]||null]))
+          }
+          JS
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm ci --ignore-scripts --no-fund && npm run check
