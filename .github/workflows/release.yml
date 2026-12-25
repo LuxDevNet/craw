@@ -37,13 +37,16 @@ jobs:
           echo 'f4afbcca606a0fe9f979008e4562a9a9b78fb5bbe63226582396dc8603a288ab  agnamo-craw-0.2.2.tgz' | sha256sum -c -
           tar -xOf agnamo-craw-0.2.2.tgz package/package.json | jq -e '.name == "@agnamo/craw" and .version == "0.2.2"'
           npm --version
+          npm view @agnamo/craw@latest name version repository.url --prefer-online
+          tar -xOf agnamo-craw-0.2.2.tgz package/package.json | jq -r .repository.url
+          echo "$GITHUB_WORKFLOW_REF"
       - name: Publish with npm trusted publishing and verify latest integrity
         run: |
           set -euo pipefail
           file=./agnamo-craw-0.2.2.tgz
           expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
           if ! npm view @agnamo/craw@0.2.2 dist.integrity --prefer-online >/dev/null 2>&1; then
-            npm publish "$file" --ignore-scripts --access public --loglevel=http
+            npm publish "$file" --ignore-scripts --access public --loglevel=verbose 2>&1 | grep -E '^(npm (verbose oidc|error|notice Publishing|notice Published|notice Signed)|\+ @agnamo/)'
           fi
           for n in {1..18}; do
             if [ "$(npm view @agnamo/craw@latest dist.integrity --prefer-online)" = "$expected" ]; then
