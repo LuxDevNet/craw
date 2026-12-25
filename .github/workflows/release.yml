@@ -1,13 +1,14 @@
-name: Build Craw release
+name: Publish Craw companion 0.2.0
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [.github/workflows/release.yml]
 permissions:
   contents: read
 jobs:
-  package:
+  build:
     runs-on: boat-small
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,17 +16,84 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm run test:core
-      - run: node --test plugin/adapters.test.mjs ludvig/runtime/ludvig.test.ts
-      - run: node oujiji/check.mjs
-      - run: cargo test --locked --manifest-path cli/companion/Cargo.toml
-      - run: cargo build --locked --release --manifest-path cli/companion/Cargo.toml
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: npm pack --ignore-scripts
+      - name: Clean release gate
+        run: |
+          set -eu
+          test "$(uname -sm)" = "Linux x86_64"
+          test "$(node -p "require('./package.json').version")" = "0.2.1"
+          npm ci --ignore-scripts --no-fund
+          npm audit --omit=dev
+          npm run check
+          node --test oujiji/core.test.mjs plugin/adapters.test.mjs plugin/installed.test.mjs ludvig/runtime/ludvig.test.ts
+          node oujiji/check.mjs
+          node --check site/app.js
+          cargo test --locked --manifest-path cli/companion/Cargo.toml
+          cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+      - name: Test packed global install and exact binary
+        run: |
+          set -eu
+          mkdir -p native/linux-x64 dist
+          install -m 755 cli/companion/target/release/craw-companion native/linux-x64/craw-companion
+          native/linux-x64/craw-companion --version | grep -Fx 'craw-companion 0.2.0'
+          tar -czf dist/craw-companion-0.2.0-linux-x64.tar.gz -C native/linux-x64 craw-companion
+          npm shrinkwrap --ignore-scripts
+          npm pack --ignore-scripts --pack-destination dist --silent
+          npm install -g --prefix "$RUNNER_TEMP/test-craw" --ignore-scripts ./dist/agnamo-craw-0.2.1.tgz
+          export PATH="$RUNNER_TEMP/test-craw/bin:$PATH" CRAW_MEMORY_DIR="$RUNNER_TEMP/test-memory"
+          (cd "$RUNNER_TEMP" && craw companion --version && craw remember "release-check" && craw memory release-check | grep release-check && craw direct https://example.com/ | grep 'Example Domain')
+          cd dist
+          sha256sum *.tgz *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          wc -c *.tgz *.tar.gz
       - uses: actions/upload-artifact@v4
         with:
-          name: craw-release
-          path: |
-            *.tgz
-            cli/companion/target/release/craw-companion*
+          name: tested-craw
+          path: dist/
+  release:
+    needs: build
+    runs-on: boat-small
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-craw
+      - name: Publish and verify exact release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          tag=companion-v0.2.0
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 1; fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then exit 1; fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'Craw companion 0.2.0 · Linux x64' --notes 'Download the Linux x64 terminal or install the bundled CLI with npm i -g ./agnamo-craw-0.2.1.tgz using Node 24. Run craw companion. Includes scoped memory, Kirby and opt-in NOA. Other platforms can build from the included Rust source with Cargo.' *.tgz *.tar.gz SHA256SUMS
+          mkdir check
+          gh release download "$tag" -D check
+          (cd check && sha256sum -c ../SHA256SUMS)
+          gh release edit "$tag" --draft=false --latest
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+          gh release view "$tag" --json url,isDraft,isPrerelease,assets
+  npm:
+    needs: release
+    runs-on: boat-small
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-craw
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: |
+          sha256sum -c SHA256SUMS
+          npm publish ./agnamo-craw-0.2.1.tgz --ignore-scripts --access public
+          npm view @agnamo/craw@0.2.1 version dist.integrity
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
