@@ -57,7 +57,7 @@
     "start": "tsx src/main.ts",
     "site:serve": "vite site --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run test/ --exclude '**/*.test.mjs'",
     "check": "npm run typecheck && npm test",
     "test:core": "node --test oujiji/*.test.mjs",
     "craw": "node bin/craw.js"

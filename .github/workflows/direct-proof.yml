@@ -41,3 +41,8 @@ jobs:
       - run: node --test ludvig/runtime/ludvig.test.ts
       - run: node oujiji/check.mjs
       - run: npm pack --ignore-scripts --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: craw-companion-linux-x64
+          path: cli/companion/target/release/craw-companion
+          if-no-files-found: error
