@@ -1,0 +1,46 @@
+name: Install published Craw release on clean Windows
+on:
+  push:
+    branches: [verify/windows-craw-0.2.2]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exercise installed Windows commands outside the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:npm_config_prefix = Join-Path $env:RUNNER_TEMP 'New Global Prefix'
+          $env:npm_config_cache = Join-Path $env:RUNNER_TEMP 'Empty Cache'
+          $env:Path = "$env:npm_config_prefix;$env:Path"
+          Set-Location $env:RUNNER_TEMP
+          node -v
+          npm -v
+          npm view @agnamo/craw dist-tags --json
+          $url = 'https://github.com/LuxDevNet/craw/releases/download/companion-v0.2.1/agnamo-craw-0.2.2.tgz'
+          Invoke-WebRequest -Uri $url -OutFile agnamo-craw-0.2.2.tgz
+          $hash = (Get-FileHash agnamo-craw-0.2.2.tgz).Hash
+          Write-Host "Public SHA256 $hash"
+          if ($hash -ne 'f4afbcca606a0fe9f979008e4562a9a9b78fb5bbe63226582396dc8603a288ab') {throw 'Unexpected public download'}
+          npm i -g https://github.com/LuxDevNet/craw/releases/download/companion-v0.2.1/agnamo-craw-0.2.2.tgz
+          if ($LASTEXITCODE) {exit 1}
+          $shim = (Get-Command craw.cmd).Source
+          if ($shim -ne "$env:npm_config_prefix\craw.cmd") {throw "Unexpected launcher $shim"}
+          Write-Host $shim
+          if ((craw --version) -ne '0.2.2') {throw 'Wrong CLI'}
+          if ((craw companion --version) -ne 'craw-companion 0.2.1') {throw 'Wrong companion'}
+          craw direct https://example.com/
+          if ($LASTEXITCODE) {exit 1}
+          craw plugins --json | ConvertFrom-Json | Out-Null
+          if ($LASTEXITCODE) {exit 1}
+          node "$env:GITHUB_WORKSPACE/oujiji/installed-smoke.mjs" "$env:npm_config_prefix" 0.2.2
