@@ -1,0 +1,176 @@
+name: Build and release native companions
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: craw-0.2.2
+  cancel-in-progress: false
+jobs:
+  native-windows:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and test Windows x64
+        run: |
+          cargo test --locked --manifest-path cli/companion/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          $exe = 'cli/companion/target/release/craw-companion.exe'
+          & $exe --version
+          Get-FileHash $exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: cli/companion/target/release/craw-companion.exe
+          if-no-files-found: error
+  linux:
+    runs-on: boat-small
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify runtime, dependencies, contracts and Linux native build
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = "Linux x86_64"
+          npm ci --ignore-scripts --no-fund
+          npm audit --omit=dev
+          npm run check
+          node --test oujiji/core.test.mjs plugin/adapters.test.mjs plugin/installed.test.mjs ludvig/runtime/ludvig.test.ts
+          node oujiji/check.mjs
+          node --check site/app.js
+          cargo test --locked --manifest-path cli/companion/Cargo.toml
+          cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: cli/companion/target/release/craw-companion
+          if-no-files-found: error
+  pack:
+    needs: [native-windows, linux]
+    runs-on: boat-small
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: native/win32-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: native/linux-x64
+      - name: Pack exactly one immutable distribution
+        run: |
+          set -euo pipefail
+          mkdir dist
+          chmod 755 native/linux-x64/craw-companion
+          sha256sum native/*/*
+          tar -czf dist/craw-companion-0.2.1-linux-x64.tar.gz -C native/linux-x64 craw-companion
+          python3 -m zipfile -c dist/craw-companion-0.2.1-windows-x64.zip native/win32-x64/craw-companion.exe
+          mv package-lock.json npm-shrinkwrap.json
+          npm pack --ignore-scripts --pack-destination dist --silent
+          cd dist
+          sha256sum *.tgz *.tar.gz *.zip > SHA256SUMS
+          cat SHA256SUMS
+          wc -c *
+      - name: Clean global installation on Linux
+        run: |
+          set -euo pipefail
+          export npm_config_prefix="$RUNNER_TEMP/Clean Prefix" npm_config_cache="$RUNNER_TEMP/Empty Cache"
+          export PATH="$npm_config_prefix/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          npm i -g "$GITHUB_WORKSPACE/dist/agnamo-craw-0.2.2.tgz"
+          craw --version | grep -Fx '0.2.2'
+          craw companion --version | grep -Fx 'craw-companion 0.2.1'
+          node "$GITHUB_WORKSPACE/oujiji/installed-smoke.mjs" "$npm_config_prefix" 0.2.2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: dist/
+          if-no-files-found: error
+  windows-install:
+    needs: pack
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: dist
+      - name: Exercise installed Windows commands outside the checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:npm_config_prefix = Join-Path $env:RUNNER_TEMP 'New Global Prefix'
+          $env:npm_config_cache = Join-Path $env:RUNNER_TEMP 'Empty Cache'
+          $env:Path = "$env:npm_config_prefix;$env:Path"
+          Set-Location $env:RUNNER_TEMP
+          node -v
+          npm -v
+          npm i -g "$env:GITHUB_WORKSPACE/dist/agnamo-craw-0.2.2.tgz"
+          if ($LASTEXITCODE) {exit 1}
+          $shim = (Get-Command craw.cmd).Source
+          if ($shim -ne "$env:npm_config_prefix\craw.cmd") {throw "Unexpected launcher $shim"}
+          Write-Host $shim
+          if ((craw --version) -ne '0.2.2') {throw 'Wrong CLI'}
+          if ((craw companion --version) -ne 'craw-companion 0.2.1') {throw 'Wrong companion'}
+          craw direct https://example.com/
+          if ($LASTEXITCODE) {exit 1}
+          node "$env:GITHUB_WORKSPACE/oujiji/installed-smoke.mjs" "$env:npm_config_prefix" 0.2.2
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: windows-install
+    runs-on: boat-small
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+      - name: Verify downloaded draft and publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=companion-v0.2.1
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then exit 1; fi
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'Craw companion 0.2.1 · Windows and Linux x64' --notes 'For Node 24, download agnamo-craw-0.2.2.tgz and verify SHA256SUMS. Run npm i -g ./agnamo-craw-0.2.2.tgz followed by craw companion. Includes both native executables, NOA, Kirby and Cognitium. Standalone binaries require the Craw CLI. No Cargo needed on Windows x64 or Linux x64.' *.tgz *.tar.gz *.zip SHA256SUMS
+          fi
+          mkdir verified
+          gh release download "$tag" -D verified
+          cmp SHA256SUMS verified/SHA256SUMS
+          (cd verified && sha256sum -c ../SHA256SUMS)
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$tag" --draft=false --latest
+          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+          gh release view "$tag" --json url,isDraft,isPrerelease,assets
