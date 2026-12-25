@@ -1,0 +1,25 @@
+name: Direct extraction proof
+on:
+  push:
+    branches: [feat/craw-incarnate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node oujiji/proof.mjs | tee proof.jsonl
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: craw-direct-proof
+          path: proof.jsonl
