@@ -1,4 +1,4 @@
-name: Validate dependency resolution
+name: Validate patched runtime dependency ranges
 on:
   push:
     branches: [release/craw-0.2.0]
