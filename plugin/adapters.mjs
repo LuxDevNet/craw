@@ -68,15 +68,17 @@ async function plugin(id, interactive = false) {
     return { entry, loader }
   } catch { return null }
 }
-export async function interactiveNoa() {
-  requireValue(process.stdin.isTTY && process.stdout.isTTY, 'Open a terminal to use craw noa, or use craw ask with a configured model')
+export async function interactiveNoa(args = []) {
+  const help = args.length === 1 && ['--help','-h'].includes(args[0])
+  requireValue(!args.length || help, 'Use craw noa for interactive mode or craw ask PROMPT for a single question')
+  requireValue(help || (process.stdin.isTTY && process.stdout.isTTY), 'Open a terminal to use craw noa, or use craw ask with a configured model')
   const pkg = await plugin('noa.ask', true)
   requireValue(pkg, 'Install noa-agent with Node 22.18+ or select CRAW_NOA_ROOT')
   const env = { ...process.env }
   for (const key of Object.keys(env)) if (/^(CRAW_|BOAT_|AGENT37_)/.test(key)) delete env[key]
   if (process.env.CRAW_NOA_MODEL) env.NOA_MODEL = process.env.CRAW_NOA_MODEL
   await new Promise((resolve,reject)=>{
-    const child = spawn(process.execPath, [pkg.entry], {stdio:'inherit', env})
+    const child = spawn(process.execPath, help ? [pkg.entry, "--help"] : [pkg.entry], {stdio:'inherit', env})
     child.once('error', reject)
     child.once('close', code=>{ process.exitCode=code ?? 1; resolve() })
   })

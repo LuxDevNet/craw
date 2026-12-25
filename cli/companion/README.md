@@ -4,7 +4,9 @@ Run `craw companion`, or start the companion binary with the Craw CLI installed.
 
 The workspace adapts [Termiji](https://github.com/LuxDevNet/termiji)'s shell handoff and history palette to a Rust terminal. The two-run view, field lens and persistent terminal option draw on [Tern](https://github.com/stencil-hq/tern)'s workspace model. [Mokkit](https://github.com/agnamo-labs/mokkit) describes remote onboarding. Its default branch has no UI code to import. Each pane calls the same Craw CLI as a direct terminal run. The Rust binary has no external crates. Scraping requires the corresponding Craw runtime and Node. Noa, Kirby and VM commands use their respective Craw adapters and configuration.
 
-From the repository root, run these commands with Rust 1.74 or newer.
+Windows and Linux x64 users can run the packaged executable directly with `craw companion`. A standalone Windows executable checks `npm_config_prefix` and then the default `%APPDATA%/npm` prefix.
+
+To build from the repository root, run these commands with Rust 1.74 or newer.
 
 ```sh
 cargo test --locked --manifest-path cli/companion/Cargo.toml

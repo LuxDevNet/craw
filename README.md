@@ -44,6 +44,18 @@ craw direct https://example.com https://example.org > pages.json
 
 Direct mode reads the HTML a server sends. It checks robots.txt and accepts up to 20 public HTTP(S) URLs per run. Pages that build their content in JavaScript may yield very little text.
 
+## Start the companion
+
+The 0.2.2 package includes native Windows x64 and Linux x64 executables. On either platform, open PowerShell or your terminal and run the following commands. Other architectures require Rust and Cargo.
+
+```sh
+craw --version
+craw noa --help
+craw companion
+```
+
+In the companion, enter `/scrape`, paste a public URL, then enter `/save page.json`. Use `/memory` to search your saved notes and `/quit` to exit. If you downloaded the package from [GitHub Releases](https://github.com/LuxDevNet/craw/releases), install it with `npm i -g ./agnamo-craw-0.2.2.tgz` after checking the SHA256SUMS file.
+
 ## Choose your workspace
 
 | I want to… | Run |

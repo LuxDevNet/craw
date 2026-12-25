@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [cmd,...args]=process.argv.slice(2)
-if(cmd==='--version'||cmd==='-V'){console.log('0.2.1')}else if(cmd==='direct'){
+if(cmd==='--version'||cmd==='-V'){console.log('0.2.2')}else if(cmd==='direct'){
   const {direct}=await import('../src/direct.mjs')
   const data=await direct({startUrls:args})
   console.log(JSON.stringify(data,null,2))

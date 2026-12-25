@@ -1,6 +1,6 @@
 {
   "name": "@agnamo/craw",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Collect public pages and work with structured data from your terminal, browser or MCP client.",
   "type": "module",
   "license": "MIT",

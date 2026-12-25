@@ -11,7 +11,7 @@ export async function rpc(msg,signal){
  const error=(code,message)=>({jsonrpc:'2.0',id:id??null,error:{code,message}})
  if(msg?.jsonrpc!=='2.0'||typeof method!=='string')return error(-32600,'Invalid request')
  if(id===undefined)return null
- if(method==='initialize')return result({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(params?.protocolVersion)?params.protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'craw',version:'0.2.1'}})
+ if(method==='initialize')return result({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(params?.protocolVersion)?params.protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'craw',version:'0.2.2'}})
  if(method==='ping')return result({})
  if(method==='tools/list')return result({tools})
  if(method!=='tools/call')return error(-32601,'Method not found')

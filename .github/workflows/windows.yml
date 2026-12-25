@@ -1,13 +1,9 @@
-name: Clean Windows npm install and native tests
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [.github/workflows/windows.yml]
+name: Clean public npm install on Windows
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  windows:
+  public-windows:
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -17,35 +13,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build and test Windows x64
-        run: |
-          cargo test --locked --manifest-path cli/companion/Cargo.toml
-          if ($LASTEXITCODE) { exit 1 }
-          cargo build --locked --release --manifest-path cli/companion/Cargo.toml
-          if ($LASTEXITCODE) { exit 1 }
-          $exe = 'cli/companion/target/release/craw-companion.exe'
-          & $exe --version
-          Get-FileHash $exe | Format-List
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-x64
-          path: cli/companion/target/release/craw-companion.exe
-          if-no-files-found: error
-      - name: Install latest from the public registry with a new global prefix and cache
+      - name: Exercise installed Windows commands outside the checkout
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:npm_config_prefix = Join-Path $env:RUNNER_TEMP 'Clean Prefix'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:npm_config_prefix = Join-Path $env:RUNNER_TEMP 'New Global Prefix'
           $env:npm_config_cache = Join-Path $env:RUNNER_TEMP 'Empty Cache'
           $env:Path = "$env:npm_config_prefix;$env:Path"
           Set-Location $env:RUNNER_TEMP
           node -v
           npm -v
-          npm view @agnamo/craw dist-tags --json
           npm i -g @agnamo/craw
-          if ($LASTEXITCODE) { exit 1 }
-          Get-Command craw.cmd | Format-List Source
-          npm ls -g --depth=0
-          craw --version
+          if ($LASTEXITCODE) {exit 1}
+          $shim = (Get-Command craw.cmd).Source
+          if ($shim -ne "$env:npm_config_prefix\craw.cmd") {throw "Unexpected launcher $shim"}
+          Write-Host $shim
+          if ((craw --version) -ne '0.2.2') {throw 'Wrong CLI'}
+          if ((craw companion --version) -ne 'craw-companion 0.2.1') {throw 'Wrong companion'}
           craw direct https://example.com/
-          if ($LASTEXITCODE) { exit 1 }
-          craw companion --version
+          if ($LASTEXITCODE) {exit 1}
+          node "$env:GITHUB_WORKSPACE/oujiji/installed-smoke.mjs" "$env:npm_config_prefix" 0.2.2

@@ -6,14 +6,14 @@ import {fileURLToPath} from 'node:url'
 import {execute,capabilities} from '../src/runtime.mjs'
 export async function main(cmd,args){
  const print=v=>console.log(JSON.stringify(v,null,2))
- if(cmd==='noa')return (await import('../plugin/adapters.mjs')).interactiveNoa()
+ if(cmd==='noa')return (await import('../plugin/adapters.mjs')).interactiveNoa(args)
  if(cmd==='serve')return (await import('../src/http.mjs')).serve()
  if(cmd==='mcp')return (await import('../mcp/server.mjs')).stdio()
  if(cmd==='vms')return print((await capabilities()).executors)
  if(cmd==='companion'){
   const root=fileURLToPath(new URL('./companion/',import.meta.url))
   const binary=fileURLToPath(new URL('../native/'+process.platform+'-'+process.arch+'/craw-companion'+(process.platform==='win32'?'.exe':''),import.meta.url))
-  const options={stdio:'inherit',env:{...process.env,CRAW_CLI_JS:fileURLToPath(new URL('../bin/craw.js',import.meta.url)),CRAW_NODE:process.execPath,CARGO_TARGET_DIR:join(homedir(),'.craw','build','0.2.0')}}
+  const options={stdio:'inherit',env:{...process.env,CRAW_CLI_JS:fileURLToPath(new URL('../bin/craw.js',import.meta.url)),CRAW_NODE:process.execPath,CARGO_TARGET_DIR:join(homedir(),'.craw','build','0.2.1')}}
   const r=existsSync(binary)?spawnSync(binary,args,options):spawnSync('cargo',['run','--quiet','--release','--locked','--manifest-path',root+'Cargo.toml','--',...args],options)
   if(r.error?.code==='ENOENT')throw Error('No packaged binary for this platform. Install Rust and Cargo, then run craw companion again.')
   if(r.error)throw r.error

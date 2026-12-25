@@ -123,9 +123,12 @@ fn cli() -> io::Result<Command> {
         .map(|root| root.join("bin/craw.js"))
         .filter(|file| file.is_file());
     #[cfg(windows)]
-    let installed = env::var_os("APPDATA").map(PathBuf::from)
-        .map(|p| p.join("npm/node_modules/@agnamo/craw/bin/craw.js"))
-        .filter(|p| p.is_absolute() && p.is_file());
+    let installed = [
+        env::var_os("npm_config_prefix").map(PathBuf::from),
+        env::var_os("APPDATA").map(|p| PathBuf::from(p).join("npm")),
+    ].into_iter().flatten()
+        .map(|p| p.join("node_modules/@agnamo/craw/bin/craw.js"))
+        .find(|p| p.is_absolute() && p.is_file());
     #[cfg(not(windows))]
     let installed: Option<PathBuf> = None;
     if let Some(script) = configured.or(dev).or(installed) {
