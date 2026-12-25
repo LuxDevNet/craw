@@ -5,7 +5,7 @@
       "name": "craw",
       "title": "Craw",
       "description": "Base host and plugin endpoint runtime for public-page scraping.",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "npmName": "@agnamo/craw",
       "kind": "host",
       "endpoints": [
@@ -93,6 +93,20 @@
         "ask"
       ],
       "layer": "optional"
+    },
+    {
+      "id": "cognitium",
+      "name": "@agnamo/cognitium",
+      "title": "Cognitium",
+      "version": "0.3.0",
+      "description": "Save an explicit note or look up a previous decision on the connected host.",
+      "kind": "plugin",
+      "vertical": "memory",
+      "workflow": "memory.search",
+      "endpoints": [
+        "add",
+        "search"
+      ]
     }
   ]
 }

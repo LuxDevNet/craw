@@ -193,12 +193,33 @@ function looksLikeRss(html: string, url: string, contentType?: string | null): b
   return trimmed.startsWith("<rss") || trimmed.startsWith("<feed");
 }
 
+function documentFields(html: string, xml = false) {
+  const root = cheerio.load(html, xml ? { xml: true } : {}).root().get(0);
+  const fields = new Map<string, string>();
+  function visit(node: any, parent = "", depth = 0): string {
+    if (!node || depth > 256) return "";
+    if (node.type === "text") return node.data || "";
+    if (["script","style","comment"].includes(node.type)) return "";
+    const tag = node.name ?? "";
+    const text = (node.children ?? []).map((child: unknown) => visit(child, tag, depth + 1)).join("");
+    const remember = (key: string, value: string) => { if (value && !fields.has(key)) fields.set(key, value.trim()); };
+    if (tag === "meta") remember("meta:" + (node.attribs.name || node.attribs.property), node.attribs.content || "");
+    if (["title","description","summary","content","body"].includes(tag)) {
+      remember(parent + ":" + tag, text);
+      remember(tag, text);
+    }
+    return text;
+  }
+  visit(root);
+  return (key: string) => fields.get(key) || "";
+}
+
 function tryRss(html: string, url: string, contentType: string | null | undefined, retrievedAt: string): PageRecord | null {
   if (!looksLikeRss(html, url, contentType)) return null;
-  const $ = cheerio.load(html, { xml: true });
-  const channelTitle = $("channel > title").first().text().trim();
-  const itemTitle = $("item > title").first().text().trim() || $("entry > title").first().text().trim();
-  const itemDesc = $("item > description").first().text().trim() || $("entry > summary").first().text().trim() || $("entry > content").first().text().trim();
+  const field = documentFields(html,true);
+  const channelTitle = field("channel:title");
+  const itemTitle = field("item:title") || field("entry:title");
+  const itemDesc = field("item:description") || field("entry:summary") || field("entry:content");
   const title = itemTitle || channelTitle;
   const text = cleanText(itemDesc || channelTitle || title);
   if (!title && !text) return null;
@@ -206,11 +227,11 @@ function tryRss(html: string, url: string, contentType: string | null | undefine
 }
 
 export function buildExcerpt(html: string, url: string, retrievedAt: string): PageRecord | null {
-  const $ = cheerio.load(html);
-  const title = $("title").first().text().trim() || $('meta[property="og:title"]').attr("content")?.trim() || "";
-  const desc = $('meta[name="description"]').attr("content")?.trim() || $('meta[property="og:description"]').attr("content")?.trim() || "";
+  const field = documentFields(html);
+  const title = field("title") || field("meta:og:title");
+  const desc = field("meta:description") || field("meta:og:description");
   let text = [title, desc].filter(Boolean).join(" ").trim();
-  if (!text) text = cleanText($("body").text()).slice(0, 500);
+  if (!text) text = cleanText(field("body")).slice(0, 500);
   else if (text.length > 500) text = text.slice(0, 500);
   if (!title && !text) return null;
   return { schemaVersion: 1, id: pageRecordId(url), url, title: title || text.slice(0, 200) || "Untitled", text: text || title, kind: "WebPage", extractedBy: "excerpt", terms: "public-page", retrievedAt };

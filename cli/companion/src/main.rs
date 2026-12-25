@@ -23,6 +23,8 @@ enum Pane {
     Plugins,
     Records,
     Terminal,
+    Memory,
+    Remember,
 }
 
 const PANES: &[(Pane, &str, &str)] = &[
@@ -33,7 +35,9 @@ const PANES: &[(Pane, &str, &str)] = &[
     (Pane::Kirby, "Kirby", "Enter one https://github.com/owner/repo target for Kirby."),
     (Pane::Plugins, "Plugins", "Enter list to inspect the plugin registry."),
     (Pane::Records, "Records", "Enter a run number to inspect captured output."),
-    (Pane::Terminal, "Terminal", "Enter open to start a local shell. Type exit there to return."),
+    (Pane::Memory, "Memory", "Search your Cognitium memory with a phrase."),
+    (Pane::Remember, "Remember", "Enter a note to store in Cognitium. Do not include secrets."),
+    (Pane::Terminal, "Terminal", "open · local shell | attach NAME · persistent tmux | exit · return"),
 ];
 
 fn describe(pane: Pane) -> (&'static str, &'static str) {
@@ -85,9 +89,14 @@ fn args(pane: Pane, text: &str) -> Result<Vec<String>, String> {
             argv.push("kirby".to_owned());
             argv.append(&mut targets);
         }
-        Pane::Jobs | Pane::Noa => {
+        Pane::Jobs | Pane::Noa | Pane::Memory | Pane::Remember => {
             if input.starts_with('-') { return Err("Input cannot start with an option.".into()); }
-            argv.push((if pane == Pane::Noa { "ask" } else { "jobs" }).to_owned());
+            argv.push(match pane {
+                Pane::Noa => "ask",
+                Pane::Memory => "memory",
+                Pane::Remember => "remember",
+                _ => "jobs",
+            }.to_owned());
             argv.push(input.to_owned());
         }
         Pane::Machines if input == "list" => argv.push("vms".into()),
@@ -113,7 +122,13 @@ fn cli() -> io::Result<Command> {
         .and_then(|target| target.ancestors().nth(3))
         .map(|root| root.join("bin/craw.js"))
         .filter(|file| file.is_file());
-    if let Some(script) = configured.or(dev) {
+    #[cfg(windows)]
+    let installed = env::var_os("APPDATA").map(PathBuf::from)
+        .map(|p| p.join("npm/node_modules/@agnamo/craw/bin/craw.js"))
+        .filter(|p| p.is_absolute() && p.is_file());
+    #[cfg(not(windows))]
+    let installed: Option<PathBuf> = None;
+    if let Some(script) = configured.or(dev).or(installed) {
         if !script.is_absolute() || !script.is_file() {
             return Err(io::Error::new(io::ErrorKind::NotFound, "CRAW_CLI_JS must point to an absolute Craw entry file"));
         }
@@ -173,7 +188,7 @@ impl Run {
     }
 }
 
-fn run(id: usize, pane: Pane, argv: &[String]) -> io::Result<Run> {
+fn run(id: usize, pane: Pane, argv: &[String], motion: bool) -> io::Result<Run> {
     let start = Instant::now();
     let mut child = cli()?.args(argv).stdin(Stdio::null()).stdout(Stdio::piped())
         .stderr(Stdio::piped()).spawn()?;
@@ -190,8 +205,14 @@ fn run(id: usize, pane: Pane, argv: &[String]) -> io::Result<Run> {
             child.wait()?;
             break "timeout".to_owned();
         }
-        thread::sleep(Duration::from_millis(60));
+        if motion {
+            let now = start.elapsed().as_secs_f32();
+            print!("\r{}   {:>5.1}s   \x1b[0m", cloud(24, now), now);
+            let _ = io::stdout().flush();
+        }
+        thread::sleep(Duration::from_millis(90));
     };
+    if motion { println!("\r\x1b[2K"); }
     let join_deadline = Instant::now() + Duration::from_secs(2);
     while !out.is_finished() || !err.is_finished() {
         if Instant::now() >= join_deadline {
@@ -215,6 +236,68 @@ fn shell() -> io::Result<()> {
     Ok(())
 }
 
+fn cloud(width: usize, t: f32) -> String {
+    let mut out = String::with_capacity(width * 32);
+    for i in 0..width {
+        let x = i as f32 / width as f32;
+        let w = 0.50 + 0.24 * (9.0*x+t*1.6).sin() + 0.15 * (17.0*x-t).cos()
+            + 0.11 * (34.0*x+t*2.5).sin();
+        let v = w.clamp(0.0, 1.0);
+        let ch = ['·','░','▒','▓','█'][(v*4.99) as usize];
+        out.push_str(&format!("\x1b[38;2;{};{};{}m{}",
+            (186.0*v*v) as u8, (65.0+190.0*v) as u8, (91.0*(1.0-v)) as u8, ch));
+    }
+    out.push_str("\x1b[0m");
+    out
+}
+
+fn session(name: &str) -> Result<String, String> {
+    if name.is_empty() || name.len() > 32 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        return Err("Name must contain 1–32 letters, digits, dashes or underscores.".into());
+    }
+    Ok(format!("craw-{name}"))
+}
+
+fn view(entry: &Run, width: usize, rows: usize, page: usize, filter: &str, lens: bool) -> Vec<String> {
+    let mut text = clean(&String::from_utf8_lossy(&entry.stdout));
+    if !entry.stderr.is_empty() {
+        text.push_str("\n── stderr ──\n");
+        text.push_str(&clean(&String::from_utf8_lossy(&entry.stderr)));
+    }
+    let mut result = Vec::new();
+    let mut skipped = page.saturating_mul(rows);
+    let needle = filter.to_lowercase();
+    for line in text.lines() {
+        let line = if lens {
+            let line = line.trim();
+            if !["\"title\":","\"url\":","\"company\":","\"location\":","\"content\":","\"message\":","\"status\":","\"name\":","\"label\":","\"available\":"].iter().any(|key| line.starts_with(*key)) {
+                continue;
+            }
+            line.trim_end_matches(',')
+        } else { line };
+        if !needle.is_empty() && !line.to_lowercase().contains(&needle) { continue; }
+        let mut chars = line.chars().peekable();
+        loop {
+            let piece: String = chars.by_ref().take(width).collect();
+            if skipped > 0 { skipped -= 1; } else {
+                result.push(piece.replace('\t', " "));
+                if result.len() >= rows { return result; }
+            }
+            if chars.peek().is_none() { break; }
+        }
+    }
+    result
+}
+
+const HELP: &str = "craw-companion · terminal workspace
+/scrape /jobs /noa /vms /kirby /plugins /memory /remember /records /terminal
+/split ID · compare outputs    /solo · focus      /find TEXT · filter
+/lens · record fields          /raw · full text   /find · reset filter
+/next /prev · page             /save FILE · export to a new file
+/history TEXT · search runs    /diagnose · ask NOA about the exit status
+/clear · forget runs           /quit · exit       /help · shortcuts
+Use /terminal then open for an interactive shell or attach NAME for tmux.";
+
 struct Workspace {
     pane: Pane,
     history: VecDeque<Run>,
@@ -224,6 +307,9 @@ struct Workspace {
     note: String,
     color: bool,
     interactive: bool,
+    pinned: Option<usize>,
+    filter: String,
+    lens: bool,
 }
 
 impl Workspace {
@@ -246,12 +332,15 @@ impl Workspace {
         if self.interactive && env::var("TERM").ok().as_deref() != Some("dumb") {
             print!("\x1b[2J\x1b[H");
         }
-        println!("{}   /   LOCAL    ·    {} captured runs", self.accent("●  Craw"), self.history.len());
+        let badge = if self.color {
+            cloud(width.saturating_sub(35), self.next_id as f32 * 0.5)
+        } else { String::new() };
+        println!("{}  /  LOCAL    {}    {:02} RUNS", self.accent("● Craw"), badge, self.history.len());
         println!("{border}");
-        for entries in PANES.chunks(4) {
+        for entries in PANES.chunks(((width-1) / 11).clamp(3,5)) {
             let mut line = String::new();
             for &(pane, name, _) in entries {
-                let tab = format!("{:<10}", format!("/{name}"));
+                let tab = format!("{:<11}", format!("/{name}"));
                 line.push_str(&if self.pane == pane { self.accent(&tab) } else { tab });
             }
             println!("{line}");
@@ -264,30 +353,35 @@ impl Workspace {
                 else { println!("{}", entry.summary()); }
             }
         }
-        let rows = height.saturating_sub(12 + if self.pane == Pane::Records { self.history.len() } else { 0 }).max(4);
+        let rows = height.saturating_sub(14 + if self.pane == Pane::Records { self.history.len() } else { 0 }).max(3);
         if let Some(entry) = self.active() {
-            let mut output = clean(&String::from_utf8_lossy(&entry.stdout));
-            if !entry.stderr.is_empty() {
-                output.push_str("\n── stderr ──\n");
-                output.push_str(&clean(&String::from_utf8_lossy(&entry.stderr)));
-            }
-            let start = self.page.saturating_mul(rows);
-            let mut chunks = output.split('\n').flat_map(|line| {
-                let mut parts = Vec::new();
-                let mut current = String::new();
-                for (i, c) in line.chars().enumerate() {
-                    if i > 0 && i % (width - 2) == 0 { parts.push(std::mem::take(&mut current)); }
-                    current.push(c);
+            let pin = self.pinned.and_then(|id| self.history.iter().find(|r| r.id == id))
+                .filter(|other| other.id != entry.id);
+            let lens = if self.lens { "fields" } else { "raw" };
+            if let Some(other) = pin {
+                let col = (width-4)/2;
+                let left = view(entry,col,rows,self.page,&self.filter,self.lens);
+                let right = view(other,col,rows,self.page,&self.filter,self.lens);
+                let first = format!("#{} / {}",entry.id,describe(entry.pane).0);
+                let second = format!("#{} / {}",other.id,describe(other.pane).0);
+                println!("{}",self.accent(&format!("{first:<col$} │ {second}")));
+                for i in 0..left.len().max(right.len()) {
+                    let l = left.get(i).map(String::as_str).unwrap_or_default();
+                    let r = right.get(i).map(String::as_str).unwrap_or_default();
+                    println!("{l:<col$} │ {r}");
                 }
-                parts.push(current);
-                parts
-            }).skip(start).peekable();
-            println!("{} · page {}", entry.summary(), self.page + 1);
-            if chunks.peek().is_none() { println!("End of output. Use /prev."); }
-            for row in chunks.take(rows) { println!("{row}"); }
+                if left.is_empty() && right.is_empty() { println!("No rows here. Use /raw or /prev."); }
+            } else {
+                println!("{}",self.accent(&entry.summary()));
+                let lines = view(entry,width-2,rows,self.page,&self.filter,self.lens);
+                if lines.is_empty() { println!("No rows here. Use /raw or /prev."); }
+                for row in lines { println!("{row}"); }
+            }
+            let filter = if self.filter.is_empty() {String::new()} else {format!(" · contains {}",self.filter)};
+            println!("{lens} · page {}{filter}",self.page.saturating_add(1));
         }
         println!("{border}");
-        println!("/prev  /next  /save FILE  /clear  /quit");
+        println!("/split ID  /lens  /find  /save  /help  /q");
         println!("{}", describe(self.pane).1);
         if !self.note.is_empty() { println!("{}", clean(&self.note)); }
         print!("{} › ", self.accent(describe(self.pane).0));
@@ -305,10 +399,46 @@ impl Workspace {
             self.page = 0;
             return Ok(());
         }
+        if let Some(id) = line.strip_prefix("/split ") {
+            let number: usize = id.trim().trim_start_matches('#').parse().map_err(|_| "Use /split ID.")?;
+            if !self.history.iter().any(|r| r.id == number) { return Err("Run unavailable.".into()); }
+            self.pinned = Some(number);
+            self.page = 0;
+            self.note = format!("Pinned #{number}. Select another run or start a new one.");
+            return Ok(());
+        }
+        if line == "/find" || line.starts_with("/find ") {
+            self.filter = clean(line[5..].trim()).chars().take(100).collect();
+            self.page = 0;
+            return Ok(());
+        }
+        if line == "/history" || line.starts_with("/history ") {
+            let term = line[8..].trim().to_lowercase();
+            self.note = self.history.iter().filter(|r|
+                r.summary().to_lowercase().contains(&term) ||
+                String::from_utf8_lossy(&r.stdout).to_lowercase().contains(&term))
+                .map(Run::summary).collect::<Vec<_>>().join("\n");
+            if self.note.is_empty() { self.note = "No matches.".into(); }
+            return Ok(());
+        }
+        if line == "/diagnose" {
+            let entry = self.active().ok_or("Select a run first.")?;
+            if entry.status == "ok" { return Err("Selected command exited successfully.".into()); }
+            let prompt = format!("Craw {} exited with {}. Suggest read-only checks. No command input or output is available.", describe(entry.pane).0, entry.status);
+            self.pane = Pane::Noa;
+            return self.handle(&prompt);
+        }
         match line {
+            "/help" => { self.note = HELP.into(); return Ok(()); }
+            "/solo" => { self.pinned = None; self.page = 0; return Ok(()); }
+            "/lens" => { self.lens = true; self.page = 0; return Ok(()); }
+            "/raw" => { self.lens = false; self.filter.clear(); self.page = 0; return Ok(()); }
             "" => return Ok(()),
             "/clear" => {
                 self.history.clear();
+                self.filter.clear();
+                self.pinned = None;
+                self.lens = false;
                 self.selected = None;
                 self.page = 0;
                 return Ok(());
@@ -333,13 +463,20 @@ impl Workspace {
         }
         if self.pane == Pane::Terminal {
             if !self.interactive { return Err("Local shell requires an interactive terminal.".into()); }
+            if let Some(raw) = line.strip_prefix("attach ") {
+                let name = session(raw.trim())?;
+                let status = Command::new("tmux").args(["new-session","-A","-s",&name])
+                    .status().map_err(|e| format!("tmux required for persistent sessions · {e}"))?;
+                self.note = format!("{name} · {status}");
+                return Ok(());
+            }
             if line != "open" { return Err(describe(self.pane).1.to_owned()); }
             println!("Local shell · exit returns to Craw");
             return shell().map_err(|err| err.to_string());
         }
         let argv = args(self.pane, line)?;
         println!("Running {}…", describe(self.pane).0);
-        let item = run(self.next_id, self.pane, &argv).map_err(|err| format!("Craw CLI · {err}"))?;
+        let item = run(self.next_id, self.pane, &argv, self.color && env::var_os("CRAW_REDUCED_MOTION").is_none()).map_err(|err| format!("Craw CLI · {err}"))?;
         self.selected = Some(item.id);
         self.next_id += 1;
         self.page = 0;
@@ -350,14 +487,18 @@ impl Workspace {
 }
 
 fn main() -> io::Result<()> {
-    if env::args_os().nth(1).is_some() {
-        println!("craw-companion\nLaunch without arguments. Use /Scrape, /Jobs, /Noa, /VMs, /Kirby, /Plugins, /Records, /Terminal or /quit.");
+    if let Some(arg) = env::args_os().nth(1) {
+        match arg.to_str() {
+            Some("--version" | "-V") => println!("craw-companion {}", env!("CARGO_PKG_VERSION")),
+            Some("--help" | "-h") => println!("{HELP}"),
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput,"Use --help or --version.")),
+        }
         return Ok(());
     }
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     let mut app = Workspace {
         pane: Pane::Scrape, history: VecDeque::new(), selected: None, page: 0, next_id: 1,
-        note: String::new(), interactive,
+        note: String::new(), interactive, pinned: None, filter: String::new(), lens: false,
         color: interactive && env::var_os("NO_COLOR").is_none() && env::var("TERM").ok().as_deref() != Some("dumb"),
     };
     loop {
@@ -417,5 +558,40 @@ mod tests {
         let (data, truncated) = read_stream(io::repeat(b'x').take((LIMIT + 10) as u64)).unwrap();
         assert_eq!(data.len(), LIMIT);
         assert!(truncated);
+    }
+
+    #[test]
+    fn memory_uses_explicit_separate_commands() {
+        for (pane, command) in [(Pane::Memory, "memory"), (Pane::Remember, "remember")] {
+            let note = "keep alpha; avoid $shell";
+            assert_eq!(args(pane,note).unwrap(), [command,note]);
+            assert!(args(pane,"--all").is_err());
+        }
+    }
+
+    #[test]
+    fn sessions_are_namespaced_and_literal() {
+        assert_eq!(session("work-42").unwrap(),"craw-work-42");
+        for name in ["", "two words", "../escape", "a;b", "status|sh", "a\nb"] {
+            assert!(session(name).is_err());
+        }
+    }
+
+    #[test]
+    fn lens_filters_before_pagination() {
+        let run = Run { id: 1, pane: Pane::Scrape, elapsed: Duration::ZERO, status: "ok".into(),
+            stdout: b"{\n  \"title\": \"Alpha\",\n  \"text\": \"ignored\",\n  \"url\": \"https://example.org/\"\n}".to_vec(),
+            stderr: Vec::new(), truncated: false };
+        assert_eq!(view(&run,60,1,0,"",true), ["\"title\": \"Alpha\""]);
+        assert_eq!(view(&run,60,1,1,"",true), ["\"url\": \"https://example.org/\""]);
+        assert_eq!(view(&run,60,2,0,"alpha",true).len(),1);
+        assert!(view(&run,60,2,0,"ignored",true).is_empty());
+        assert_eq!(view(&run,60,2,0,"ignored",false).len(),1);
+    }
+
+    #[test]
+    fn plasma_moves_and_resets_style() {
+        assert_ne!(cloud(24,0.0),cloud(24,1.5));
+        assert!(cloud(24,0.0).ends_with("\x1b[0m"));
     }
 }

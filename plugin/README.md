@@ -2,9 +2,18 @@
 
 The coordinator loads `plugin/adapters.mjs` with built-in Node modules alone. Direct scraping does not import NOA, Kirby, Unjobbed or VM SDKs. `discover()` checks local package files and operator settings without opening a connection. Availability means configured. A run is the connectivity check.
 
+## Cognitium
+
+Use `craw remember "The public catalog uses JSON-LD"` to save a note, then `craw memory "catalog"` to retrieve the latest 50 literal matches. SQLite data lives at `~/.craw/memory.sqlite3`. Set **CRAW_MEMORY_DIR** to an absolute directory and **CRAW_MEMORY_SCOPE** to a stable name for a separate collection. These are host settings. The request cannot change either value. No scraped page or model prompt is saved automatically.
+
+Only expose `memory.add` and `memory.search` to a trusted single operator. The configured scope is shared by all clients of that process. Notes are unencrypted, so keep secrets out of them. This adapter uses the database entry point and adjacent memory writer in @agnamo/cognitium 0.3.0. Run `node --test plugin/installed.test.mjs` after installing dependencies to validate this contract, including on upgrades.
+
 ## NOA
 
-The agent ID is `noa`. Point `CRAW_NOA_ROOT` at the absolute path of a trusted `noa-agent` checkout (0.4.0 interface), or install its built package next to Craw. Use Node 22.18+ or Node 24 LTS. Set `CRAW_NOA_MODEL` or `NOA_MODEL` to an actual provider/model in NOA's catalog. For a local model set a value such as `ollama/llama3.2` after starting the server and installing that model. Hosted providers require their matching `NOA_<PROVIDER>_KEY` or `<PROVIDER>_API_KEY` in the local process environment. Hosted calls may incur charges.
+Run `craw noa` in a local interactive terminal to launch the installed agent with its own settings and permissions. This opens the agent in the current working directory. Craw does not launch it during scraping. Only the restricted one-shot operation below is exposed via REST and MCP.
+
+
+The agent ID is `noa`. Craw resolves the installed noa-agent package. You may point `CRAW_NOA_ROOT` at an alternate trusted checkout. Use Node 22.18+ or Node 24 LTS. Set `CRAW_NOA_MODEL` or `NOA_MODEL` to an actual provider/model in NOA's catalog. For a local model set a value such as `ollama/llama3.2` after starting the server and installing that model. Hosted providers require their matching `NOA_<PROVIDER>_KEY` or `<PROVIDER>_API_KEY` in the local process environment. Hosted calls may incur charges.
 
 ```sh
 CRAW_NOA_ROOT=/opt/noa CRAW_NOA_MODEL=ollama/llama3.2 craw ask "Describe the PageRecord fields."
@@ -14,7 +23,7 @@ Each one-shot prompt uses a temporary home, read-only mode, only the clock tool,
 
 ## Kirby
 
-Set `CRAW_KIRBY_ROOT` to the absolute root of a trusted checkout providing `@agnamo/kirby` 0.3.1 and `bin/kirby.js`, or install that package alongside Craw. Set `CRAW_KIRBY_TARGETS` to a JSON map of permitted names to absolute local directories, for example `{"catalog":"/srv/catalog"}`.
+Craw includes @agnamo/kirby 0.3.1. Use `CRAW_KIRBY_ROOT` only for an alternate trusted checkout. Set `CRAW_KIRBY_TARGETS` to a JSON map of permitted names to absolute local directories, for example `{"catalog":"/srv/catalog"}`.
 
 ```sh
 craw kirby catalog

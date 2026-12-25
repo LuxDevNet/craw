@@ -1,4 +1,4 @@
-# Execution plan
+# Craw distribution
 
 ```json
 {
@@ -6,8 +6,8 @@
     "version": "v1",
     "type": "plan_based_execution",
     "time_unit": "seconds",
-    "size": "long",
-    "preset": "long",
+    "size": "mid",
+    "preset": "mid",
     "gates": 4,
     "required_sum_keys": [
       "initial_plan_read",
@@ -23,13 +23,13 @@
   "time": {
     "preset_totals": {
       "short": 300,
-      "mid": 420,
+      "mid": 600,
       "long": 780
     },
-    "hard_time_limit": 780,
+    "hard_time_limit": 600,
     "initial_plan_read": 60,
-    "phases_total": 600,
-    "final_test": 100,
+    "phases_total": 450,
+    "final_test": 70,
     "executive_summary": 20
   },
   "policy": {
@@ -37,10 +37,10 @@
     "min_required_gates": 4,
     "overrun_buffer": 0,
     "overrun_action": "cut_scope",
-    "gate_zero_state": 20124,
-    "gate_zero_value": 20124
+    "gate_zero_state": 98870,
+    "gate_zero_value": 98870
   }
 }
 ```
 
-Phase 1, 300 seconds. Parallel independent ownership of site and Ludvig, Rust companion, adapter layer and direct transport. Phase 2, 300 seconds. Integrate interfaces, verify contracts and run build checks. Gates cover source inventory, direct extraction, interface checks and package integrity. No automatic release.
+Three concurrent owners handle the Rust client, installed adapters and onboarding. The integration owner verifies registry versions, tests, artifacts and post-publication hashes. One controlled retry per failing gate. Stop publication on mismatch.

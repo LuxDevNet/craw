@@ -98,3 +98,10 @@ header nav{display:none}.stats{grid-template-columns:repeat(4,1fr)}.distribution
 h1{font-size:17vw}em{-webkit-text-stroke:1px var(--fg)}canvas{width:39%;height:55%;right:0;top:-8%}.intro p{max-width:95%;font-size:14px}.hero{min-height:0;padding:38px 0 22px}.stats{grid-template-columns:1fr 1fr}.stats>div:nth-child(3),.stats>div:nth-child(4){border-top:1px solid var(--line)}.kicker{font-size:9px}.dock{gap:11px;padding-left:13px}.dock,.dock button{font-size:9px;letter-spacing:0}.dock button{padding:8px}.switch button{font-size:12px}form,.pad{padding:13px}.actions button{font-size:10px}.pill{padding:8px 10px}.brand{font-size:23px}.pair{gap:10px}label input,label textarea,label select{font-size:16px}.history{font-size:11px}.cards{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.install{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:20px;font:13px var(--mono)}
+.install button{background:var(--panel);display:flex;align-items:center;gap:10px;font:inherit;max-width:100%}
+.install span,.install a{color:var(--accent)}
+.install b{font-size:10px;text-transform:uppercase;letter-spacing:.08em;border-left:1px solid var(--line);padding-left:12px}
+#workflows{flex-wrap:wrap}#workflows button{flex:1 1 27%}
+@media(max-width:580px){.install{gap:12px;font-size:12px}.install button{padding:10px}}

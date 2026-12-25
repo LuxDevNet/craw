@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id)
 const base = '/api/v1'
-const labels = {'craw.scrape':'Scrape','unjobbed.run':'Unjobbed','kirby.run':'Kirby','noa.ask':'NOA'}
+const labels = {'craw.scrape':'Scrape','unjobbed.run':'Unjobbed','kirby.run':'Kirby','noa.ask':'NOA','memory.search':'Recall','memory.add':'Remember'}
 const historyRows = new Map()
 const last = new Set(['cancelled','partial','succeeded','failed'])
 let flow = 'craw.scrape', mode = 'table', token = '', data = null
@@ -143,6 +143,12 @@ function build() {
   } else if(flow==='kirby.run') {
     input={url:$('target').value.trim()}
     if(!input.url) throw Error('Enter a repository URL or local alias.')
+  } else if(flow==='memory.search'){
+    input={query:$('query').value.trim()}
+    if(!input.query)throw Error('Enter a search term.')
+  } else if(flow==='memory.add'){
+    input={text:$('note').value.trim()}
+    if(!input.text)throw Error('Enter a note.')
   } else {
     input={prompt:$('prompt').value.trim()}
     if(!input.prompt) throw Error('Enter a question for NOA.')
@@ -327,6 +333,11 @@ $('clear').onclick=()=>{
   $('connection').textContent='Disconnected'
   $('num-executors').textContent='—'
   sync()
+}
+$('install').onclick=async()=>{
+  try{await navigator.clipboard.writeText('npm i -g @agnamo/craw');$('install-label').textContent='Copied'}
+  catch{$('install-label').textContent='Select text'}
+  setTimeout(()=>$('install-label').textContent='Copy',2000)
 }
 $('refresh').onclick=discover
 $('executor').onchange=sync

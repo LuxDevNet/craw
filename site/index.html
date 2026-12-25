@@ -23,6 +23,7 @@
 <div class="intro">
 <h1 id="title">Craw<br><em>workspace</em></h1>
 <p>Collect public pages, search job boards and inspect the records behind each run.</p>
+<div class="install"><button id="install" type="button" title="Copy install command"><span>$</span> npm i -g @agnamo/craw <b id="install-label">Copy</b></button><a href="https://github.com/LuxDevNet/craw/releases/latest">Companion ↗</a></div>
 </div>
 <canvas id="globe" aria-hidden="true"></canvas>
 </section>
@@ -43,6 +44,8 @@
 <button type="button" aria-pressed="false" value="unjobbed.run">Unjobbed</button>
 <button type="button" aria-pressed="false" value="kirby.run">Kirby</button>
 <button type="button" aria-pressed="false" value="noa.ask">NOA</button>
+<button type="button" aria-pressed="false" value="memory.search">Recall</button>
+<button type="button" aria-pressed="false" value="memory.add">Remember</button>
 </div>
 <fieldset data-flow="craw.scrape">
 <label>Public URLs · one per line<textarea required id="targets" rows="3" maxlength="42000" placeholder="https://example.com/"></textarea></label>
@@ -54,6 +57,8 @@
 <div class="pair"><label>Company boards<input id="boards" placeholder="greenhouse:stripe" maxlength="2048"></label><label>Per source<input id="limit" type="number" min="1" max="100" value="25" required></label></div>
 </fieldset>
 <fieldset data-flow="kirby.run" hidden disabled><label>GitHub repository or configured directory alias<input id="target" placeholder="https://github.com/LuxDevNet/craw" required maxlength="300"></label></fieldset>
+<fieldset data-flow="memory.search" hidden disabled><label>Search saved notes<input id="query" maxlength="512" required></label></fieldset>
+<fieldset data-flow="memory.add" hidden disabled><label>Save a note on this host<textarea id="note" maxlength="8000" rows="4" required></textarea></label><p>Cognitium stores this text on the connected host. Anyone with its token can read these notes.</p></fieldset>
 <fieldset data-flow="noa.ask" hidden disabled><label>Ask NOA<textarea id="prompt" placeholder="What should I extract from this page?" maxlength="4000" rows="4" required></textarea></label></fieldset>
 <div class="pair"><label>Executor<select id="executor"></select></label><label>Shards<input id="shards" type="number" min="1" max="1" value="1" required></label></div>
 <div class="actions"><button type="submit" class="primary" id="submit" disabled>Run ↗</button><button type="button" id="preview">Preview JSON</button></div>
@@ -93,7 +98,9 @@
 </form><div id="providers"></div></article>
 <article class="panel"><div class="bar"><h2>Developer access</h2><a href="https://github.com/LuxDevNet/craw#readme">Docs ↗</a></div>
 <div class="pad">
-<h3>Command line</h3><pre>craw scrape https://example.com</pre>
+<h3>Command line</h3><pre>craw direct https://example.com
+craw companion
+craw noa</pre>
 <h3>MCP · standard input and output</h3><pre>craw mcp</pre>
 <h3>HTTP · same origin</h3><pre>GET     /api/v1/capabilities
 POST    /api/v1/runs

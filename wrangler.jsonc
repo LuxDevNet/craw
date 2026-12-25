@@ -4,7 +4,16 @@
   "main": "workers/craw-site.js",
   "compatibility_date": "2026-10-30",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
   },
   "assets": {
     "directory": "./site",

@@ -3,7 +3,7 @@ import {execute,capabilities} from '../src/runtime.mjs'
 const tools=[
  {name:'craw_capabilities',description:'List available Craw workflows and configured executors',inputSchema:{type:'object',properties:{}}},
  {name:'craw_scrape',description:'Read up to 20 public URLs via direct HTTP',inputSchema:{type:'object',properties:{startUrls:{type:'array',items:{type:'string'},minItems:1,maxItems:20}},required:['startUrls']}},
- {name:'craw_run',description:'Run an explicitly selected configured workflow. Remote runtimes or agents may incur charges.',inputSchema:{type:'object',properties:{workflow:{type:'string',enum:['craw.scrape','unjobbed.run','kirby.run','noa.ask']},executorId:{type:'string'},input:{type:'object'},shards:{type:'integer',minimum:1}},required:['workflow','input']}}
+ {name:'craw_run',description:'Run an explicitly selected configured workflow. Use memory.add with input.text to persist an explicit note or memory.search with input.query to find notes. Remote runtimes or agents may incur charges.',inputSchema:{type:'object',properties:{workflow:{type:'string',enum:['craw.scrape','unjobbed.run','kirby.run','noa.ask','memory.add','memory.search']},executorId:{type:'string'},input:{type:'object'},shards:{type:'integer',minimum:1}},required:['workflow','input']}}
 ]
 export async function rpc(msg,signal){
  const {id,method,params}=msg||{}
@@ -11,7 +11,7 @@ export async function rpc(msg,signal){
  const error=(code,message)=>({jsonrpc:'2.0',id:id??null,error:{code,message}})
  if(msg?.jsonrpc!=='2.0'||typeof method!=='string')return error(-32600,'Invalid request')
  if(id===undefined)return null
- if(method==='initialize')return result({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(params?.protocolVersion)?params.protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'craw',version:'0.1.0'}})
+ if(method==='initialize')return result({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(params?.protocolVersion)?params.protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'craw',version:'0.2.1'}})
  if(method==='ping')return result({})
  if(method==='tools/list')return result({tools})
  if(method!=='tools/call')return error(-32601,'Method not found')

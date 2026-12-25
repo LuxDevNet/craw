@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, dirname, isAbsolute } from 'node:path'
+import { tmpdir, homedir } from 'node:os'
+import { join, isAbsolute } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { isIP } from 'node:net'
 import { pathToFileURL } from 'node:url'
@@ -40,13 +40,21 @@ function model() {
   if (!value && !['OLLAMA','LMSTUDIO','VLLM'].includes(provider)) return null
   return { id, env: value ? { [key]: value } : {} }
 }
-async function plugin(id) {
+async function plugin(id, interactive = false) {
   const [variable, name, file] = packages[id]
   try {
     let root = process.env[variable]
     if (!root) {
       const req = createRequire(import.meta.url)
-      root = id === 'kirby.run' ? dirname(dirname(req.resolve(name))) : dirname(req.resolve(name + '/package.json'))
+      for (const dir of req.resolve.paths(name) || []) {
+        const candidate = join(dir, name)
+        try {
+          if ((await stat(join(candidate, 'package.json'))).isFile()) {
+            root = candidate
+            break
+          }
+        } catch {}
+      }
     }
     if (!isAbsolute(root)) return null
     const meta = JSON.parse(await readFile(join(root,'package.json'), 'utf8'))
@@ -54,11 +62,73 @@ async function plugin(id) {
     if (meta.name !== name || !(await stat(entry)).isFile()) return null
     if (id === 'noa.ask') {
       const [major, minor] = process.versions.node.split('.').map(Number)
-      if (!model() || major < 22 || (major === 22 && minor < 18)) return null
+      if ((!interactive && !model()) || major < 22 || (major === 22 && minor < 18)) return null
     }
     const loader = id === 'unjobbed.run' ? pathToFileURL(createRequire(entry).resolve('tsx')).href : null
     return { entry, loader }
   } catch { return null }
+}
+export async function interactiveNoa() {
+  requireValue(process.stdin.isTTY && process.stdout.isTTY, 'Open a terminal to use craw noa, or use craw ask with a configured model')
+  const pkg = await plugin('noa.ask', true)
+  requireValue(pkg, 'Install noa-agent with Node 22.18+ or select CRAW_NOA_ROOT')
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) if (/^(CRAW_|BOAT_|AGENT37_)/.test(key)) delete env[key]
+  if (process.env.CRAW_NOA_MODEL) env.NOA_MODEL = process.env.CRAW_NOA_MODEL
+  await new Promise((resolve,reject)=>{
+    const child = spawn(process.execPath, [pkg.entry], {stdio:'inherit', env})
+    child.once('error', reject)
+    child.once('close', code=>{ process.exitCode=code ?? 1; resolve() })
+  })
+}
+
+const memoryFlows = ['memory.add','memory.search']
+function memoryModules() {
+  const db = import.meta.resolve('@agnamo/cognitium/db')
+  return [db,new URL('memory.js',db)]
+}
+async function hasMemory() {
+  try {
+    const [major,minor] = process.versions.node.split('.').map(Number)
+    if (!(major >= 24 || (major === 22 && minor >= 18))) return false
+    for (const target of memoryModules()) if (!(await stat(new URL(target))).isFile()) return false
+    return true
+  } catch { return false }
+}
+
+async function memory(workflow, input, signal) {
+  const adding = workflow === 'memory.add'
+  const text = adding ? str(input.text, 8000) : str(input.query, 512)
+  const scope = process.env.CRAW_MEMORY_SCOPE || 'default'
+  requireValue(/^[a-zA-Z0-9_-]{1,64}$/.test(scope), 'Invalid CRAW_MEMORY_SCOPE')
+  const dir = process.env.CRAW_MEMORY_DIR || join(homedir(),'.craw')
+  requireValue(isAbsolute(dir), 'CRAW_MEMORY_DIR must be absolute')
+  requireValue(await hasMemory(), 'Install @agnamo/cognitium and use Node 22.18 or 24+')
+  const [dbUrl,memoryUrl] = memoryModules()
+  const [{connect,tx},{write}] = await Promise.all([import(dbUrl),import(memoryUrl.href)])
+  await mkdir(dir,{recursive:true,mode:0o700})
+  signal.throwIfAborted()
+  const db = connect(join(dir,'memory.sqlite3'))
+  try {
+    db.exec('PRAGMA busy_timeout=3000')
+    db.exec('CREATE TABLE IF NOT EXISTS craw_notes (memory_id INTEGER PRIMARY KEY REFERENCES memory(id) ON DELETE CASCADE, scope TEXT NOT NULL, created TEXT NOT NULL)')
+    const projection = 'SELECT m.id,m.statement AS text,n.created FROM craw_notes n JOIN memory m ON m.id=n.memory_id WHERE n.scope=?'
+    if (!adding) {
+      const rows=db.prepare(projection+' AND instr(lower(m.statement),lower(?))>0 ORDER BY m.id DESC LIMIT 50').all(scope,text)
+      return {records:rows,errors:[]}
+    }
+    const note=tx(db,()=>{
+      const subject = JSON.stringify(['craw',scope,randomUUID()])
+      const saved = write(db,{kind:'fact',statement:text,subject,scope:'next_turn',source_path:subject,check:'memory_read',writer:'craw',session:scope})
+      db.prepare('INSERT INTO craw_notes(memory_id,scope,created) VALUES(?,?,?)').run(saved.id,scope,new Date().toISOString())
+      const row=db.prepare(projection+' AND m.id=?').get(scope,saved.id)
+      requireValue(row,'Cognitium did not return the stored note')
+      return row
+    })
+    return {records:[note],errors:[]}
+  } catch {
+    throw new Error('Cognitium operation failed. Verify the store permissions and installed engine version.')
+  } finally { db.close() }
 }
 function vmConfig(id) {
   const [label, base, envId, envKey] = providers[id]
@@ -75,6 +145,7 @@ function vmConfig(id) {
 export async function discover() {
   const workflows = []
   for (const id of Object.keys(packages)) if (await plugin(id)) workflows.push(id)
+  if (await hasMemory()) workflows.push(...memoryFlows)
   const executors = Object.keys(providers).map(id => {
     const { label, available } = vmConfig(id)
     return { id, label, available, kind:'vm', maxShards:1, workflows:['craw.scrape'] }
@@ -174,6 +245,7 @@ export async function invoke(workflow, input, executorId = 'local', signal) {
   const stop = signal ? AbortSignal.any([deadline,signal]) : deadline
   stop.throwIfAborted()
   if (Object.hasOwn(providers,executorId) && workflow === 'craw.scrape') return remote(executorId, input, stop)
+  if (executorId === 'local' && memoryFlows.includes(workflow)) return memory(workflow, input, stop)
   requireValue(executorId === 'local' && Object.hasOwn(packages,workflow), 'Unsupported adapter')
   const pkg = await plugin(workflow)
   requireValue(pkg, 'Configure ' + packages[workflow][0] + (workflow === 'noa.ask' ? ' and a real NOA_MODEL with local runtime or provider key' : ''))

@@ -1,0 +1,40 @@
+name: Craw candidate
+on:
+  push:
+    branches: [release/craw-0.2.0]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: boat-small
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-fund
+      - run: npm audit --omit=dev
+      - run: node --test plugin/installed.test.mjs
+      - run: npm run check
+        if: always()
+      - run: node --test oujiji/core.test.mjs plugin/adapters.test.mjs ludvig/runtime/ludvig.test.ts && node oujiji/check.mjs && node --check site/app.js
+        if: always()
+      - run: cargo test --locked --manifest-path cli/companion/Cargo.toml && cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+        if: always()
+      - run: |
+          mkdir -p native/linux-x64
+          cp cli/companion/target/release/craw-companion native/linux-x64/
+          npm pack --ignore-scripts --silent
+          npm install -g --ignore-scripts --prefix "$RUNNER_TEMP/craw" ./agnamo-craw-0.2.1.tgz
+          cd "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/craw/bin:$PATH" CRAW_MEMORY_DIR="$RUNNER_TEMP/memory"
+          craw --version
+          craw companion --version
+          craw remember "release-check"
+          craw memory "release-check" | grep release-check
+          craw plugins --json
+          craw direct https://agnamo.com/
+        if: always()
