@@ -1,10 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "agnamo-craw",
+  "name": "craw",
   "main": "workers/craw-site.js",
   "compatibility_date": "2026-10-30",
   "observability": {
-    "enabled": false
+    "enabled": true
   },
   "assets": {
     "directory": "./site",
