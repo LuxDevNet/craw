@@ -1,0 +1,48 @@
+name: Direct extraction proof
+on:
+  push:
+    branches: [feat/craw-incarnate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node oujiji/proof.mjs | tee proof.jsonl
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: craw-direct-proof
+          path: proof.jsonl
+  interfaces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run test:core
+      - run: node --test plugin/adapters.test.mjs
+      - run: cargo test --locked --manifest-path cli/companion/Cargo.toml
+      - run: cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+      - run: node --check site/app.js
+      - run: node --test ludvig/runtime/ludvig.test.ts
+      - run: node oujiji/check.mjs
+      - run: npm pack --ignore-scripts --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: craw-companion-linux-x64
+          path: cli/companion/target/release/craw-companion
+          if-no-files-found: error

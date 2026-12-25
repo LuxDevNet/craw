@@ -1,0 +1,6 @@
+{
+  "focusWidth": "2px",
+  "frameMs": 60,
+  "pollMs": 2000,
+  "reduceMotion": true
+}

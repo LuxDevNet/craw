@@ -1,0 +1,4 @@
+date,scope,change
+2026-12-24,runtime,Add direct Node extraction and REST and MCP entry points
+2026-12-24,clients,Add dashboard and Rust companion
+2026-12-24,tests,Add isolated proof and contract gates

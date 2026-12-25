@@ -1,0 +1,15 @@
+[package]
+name = "craw-companion"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT"
+description = "Craw local terminal workspace"
+repository = "https://github.com/LuxDevNet/craw"
+publish = false
+
+[dependencies]
+
+[profile.release]
+lto = true
+strip = true

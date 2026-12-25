@@ -1,61 +1,108 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Craw Marketplace</title>
-    <meta
-      name="description"
-      content="Craw is a toxic-fast scraping plugin host with manifest-backed marketplace cards."
-    />
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
-  <body>
-    <canvas id="gas" aria-hidden="true"></canvas>
-    <main class="shell">
-      <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow">Craw Plugin Runtime</p>
-        <h1 id="hero-title">Toxic-fast scraping surfaces for command lines and marketplaces.</h1>
-        <p class="lede">
-          Manifest-backed plugins register endpoint commands once, then light up the CLI palette and the marketplace listing.
-        </p>
-        <div class="actions">
-          <a class="button" href="#marketplace">Explore plugins</a>
-          <code>craw</code>
-          <code>craw plugins --json</code>
-        </div>
-      </section>
-
-      <section class="panel stats" aria-label="Runtime stats">
-        <div>
-          <span data-stat="plugin-count">0</span>
-          <small>manifests</small>
-        </div>
-        <div>
-          <span data-stat="endpoint-count">0</span>
-          <small>endpoints</small>
-        </div>
-        <div>
-          <span data-stat="fps">0</span>
-          <small>fps gas loop</small>
-        </div>
-      </section>
-
-      <section class="marketplace" id="marketplace" aria-labelledby="marketplace-title">
-        <div class="section-head">
-          <p class="eyebrow">Marketplace</p>
-          <h2 id="marketplace-title">Plugin manifests</h2>
-          <p>Cards are loaded from <code>plugins.json</code>, the same envelope emitted by <code>craw plugins --json</code>.</p>
-        </div>
-        <div class="grid" data-plugin-grid>
-          <article class="card skeleton">
-            <span class="kind">loading</span>
-            <h3>Charging manifest fog</h3>
-            <p>Waiting for plugin metadata.</p>
-          </article>
-        </div>
-      </section>
-    </main>
-    <script type="module" src="./app.js"></script>
-  </body>
+<html lang="en" data-theme="ink">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<title>Craw · Agnamo</title>
+<meta name="description" content="Collect public pages, run extraction plugins and inspect records from the Craw CLI and API.">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to workspace</a>
+<header><div class="wrap row">
+<a href="#" class="brand"><i></i>Craw</a>
+<nav aria-label="Primary"><a href="#workspace">Workspace</a><a href="#runs">Runs</a><a href="#plugins">Plugins</a><a href="#connections">Connections</a></nav>
+<div class="actions"><button class="pill" id="theme" type="button">Ink × Lime</button><a class="pill" href="https://github.com/LuxDevNet/craw">GitHub ↗</a></div>
+</div></header>
+<main class="wrap">
+<div class="kicker row"><span>AGNAMO / CRAW</span><a href="#connections" id="connection" role="status">Checking runtime…</a></div>
+<section class="hero" aria-labelledby="title">
+<div class="intro">
+<h1 id="title">Craw<br><em>workspace</em></h1>
+<p>Collect public pages, search job boards and inspect the records behind each run.</p>
+</div>
+<canvas id="globe" aria-hidden="true"></canvas>
+</section>
+<section aria-label="Session totals" class="stats">
+<div><span>Runs</span><strong id="num-runs">0</strong><small>This session</small></div>
+<div><span>Records</span><strong id="num-records">0</strong><small>Across runs</small></div>
+<div><span>Executors</span><strong id="num-executors">—</strong><small>Available</small></div>
+<div><span>Plugins</span><strong id="num-plugins">—</strong><small>In registry</small></div>
+<div class="distribution"><span>Run status</span><div id="status-bars">No activity yet</div></div>
+</section>
+<section class="columns" id="workspace">
+<article class="panel">
+<div class="bar"><h2>New run</h2><a href="#connections" id="executor-link">Connect ↗</a></div>
+<form id="composer">
+<fieldset id="config">
+<div class="switch" id="workflows" role="group" aria-label="Workflow">
+<button type="button" aria-pressed="true" value="craw.scrape">Scrape</button>
+<button type="button" aria-pressed="false" value="unjobbed.run">Unjobbed</button>
+<button type="button" aria-pressed="false" value="kirby.run">Kirby</button>
+<button type="button" aria-pressed="false" value="noa.ask">NOA</button>
+</div>
+<fieldset data-flow="craw.scrape">
+<label>Public URLs · one per line<textarea required id="targets" rows="3" maxlength="42000" placeholder="https://example.com/"></textarea></label>
+<div class="pair"><label>Page limit<input id="pages" value="20" min="1" max="20" type="number" required></label><label>Record limit<input id="records" value="50" min="1" max="50" type="number" required></label></div>
+</fieldset>
+<fieldset data-flow="unjobbed.run" hidden disabled>
+<div class="pair"><label>Keywords<input id="keywords" maxlength="200" placeholder="Design engineer"></label><label>Location<input id="location" maxlength="150" placeholder="San Diego"></label></div>
+<label>Source IDs · comma separated<input id="sources" value="remotive, remoteok, himalayas" maxlength="1024"></label><p>Feeds include remoteok, remotive, himalayas, weworkremotely and hackernews. Boards accept greenhouse, lever or ashby.</p>
+<div class="pair"><label>Company boards<input id="boards" placeholder="greenhouse:stripe" maxlength="2048"></label><label>Per source<input id="limit" type="number" min="1" max="100" value="25" required></label></div>
+</fieldset>
+<fieldset data-flow="kirby.run" hidden disabled><label>GitHub repository or configured directory alias<input id="target" placeholder="https://github.com/LuxDevNet/craw" required maxlength="300"></label></fieldset>
+<fieldset data-flow="noa.ask" hidden disabled><label>Ask NOA<textarea id="prompt" placeholder="What should I extract from this page?" maxlength="4000" rows="4" required></textarea></label></fieldset>
+<div class="pair"><label>Executor<select id="executor"></select></label><label>Shards<input id="shards" type="number" min="1" max="1" value="1" required></label></div>
+<div class="actions"><button type="submit" class="primary" id="submit" disabled>Run ↗</button><button type="button" id="preview">Preview JSON</button></div>
+</fieldset>
+<p role="status" id="message"></p>
+</form>
+</article>
+<article class="panel result">
+<div class="bar"><h2 id="result-title">Output</h2><span id="state" role="status">Ready</span></div>
+<div class="pad">
+<div class="switch" id="modes" role="group" aria-label="View">
+<button type="button" value="table" aria-pressed="true">Records</button>
+<button type="button" value="chart" aria-pressed="false">Chart</button>
+<button type="button" value="json" aria-pressed="false">JSON</button>
+</div>
+<div class="actions" id="filters" hidden><input id="filter" type="search" placeholder="Filter records…" aria-label="Filter records"><select id="group" aria-label="Group records" hidden></select></div>
+<div id="output"><p class="empty">Start a run or preview its request.</p></div>
+<div class="actions"><button id="copy" disabled>Copy JSON</button><button id="export" disabled>Export JSON</button><button id="retry" hidden>Resume polling</button><button id="cancel" hidden>Cancel run</button></div>
+<p id="notice" role="status"></p>
+</div>
+</article>
+</section>
+<section id="runs" class="panel">
+<div class="bar"><h2>Run history</h2><span>Current session</span></div>
+<div id="history"><p class="pad">Completed and active runs appear here.</p></div>
+</section>
+<section id="plugins">
+<div class="section-head row"><h2>Plugins</h2><a href="./plugins.json">Manifest ↗</a></div>
+<div class="cards" id="catalog"></div>
+</section>
+<section id="connections" class="columns">
+<article class="panel"><div class="bar"><h2>Connections</h2><button id="refresh">Refresh</button></div>
+<form id="credentials">
+<label>Runtime bearer token<input type="password" id="token" placeholder="Optional for local use" autocomplete="off" maxlength="4096"></label>
+<div class="actions"><button class="primary">Connect</button><button id="clear" type="button">Disconnect</button></div>
+<p>Sent only to this origin. The token stays in memory until you disconnect or reload.</p>
+</form><div id="providers"></div></article>
+<article class="panel"><div class="bar"><h2>Developer access</h2><a href="https://github.com/LuxDevNet/craw#readme">Docs ↗</a></div>
+<div class="pad">
+<h3>Command line</h3><pre>craw scrape https://example.com</pre>
+<h3>MCP · standard input and output</h3><pre>craw mcp</pre>
+<h3>HTTP · same origin</h3><pre>GET     /api/v1/capabilities
+POST    /api/v1/runs
+GET     /api/v1/runs/:id
+DELETE  /api/v1/runs/:id</pre>
+</div></article>
+</section>
+</main>
+<footer class="wrap row"><a href="#" class="brand"><i></i>Craw</a><a href="https://github.com/LuxDevNet/craw">@agnamo/craw ↗</a></footer>
+<nav class="dock" aria-label="Quick actions"><a href="#workspace">New run</a><a href="#runs">History</a><a href="#plugins">Plugins</a><a href="#connections">Connect</a><button id="agent">NOA ↗</button></nav>
+</body>
 </html>

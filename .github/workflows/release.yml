@@ -1,0 +1,31 @@
+name: Build Craw release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: boat-small
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run test:core
+      - run: node --test plugin/adapters.test.mjs ludvig/runtime/ludvig.test.ts
+      - run: node oujiji/check.mjs
+      - run: cargo test --locked --manifest-path cli/companion/Cargo.toml
+      - run: cargo build --locked --release --manifest-path cli/companion/Cargo.toml
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: craw-release
+          path: |
+            *.tgz
+            cli/companion/target/release/craw-companion*

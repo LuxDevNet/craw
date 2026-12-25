@@ -1,0 +1,12 @@
+{
+  "id": "craw",
+  "version": "1.0.0",
+  "defaultTheme": "ink",
+  "design": {
+    "theme": "design/theme.json",
+    "layout": "design/layout.json",
+    "interaction": "design/interaction.json",
+    "assets": "design/assets.json"
+  },
+  "output": "site/styles.css"
+}

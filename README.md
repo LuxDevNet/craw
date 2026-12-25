@@ -2,6 +2,19 @@
 
 Craw is the base host for Agnamo scraping packages. The host owns the generic public-page scraper and plugin endpoint contract; vertical tools such as jobs, social, and ecommerce register as plugins that use the Craw base.
 
+## Standalone runtime
+
+Run these from a checkout with Node 22.18+ or 24. Direct extraction, the local dashboard, REST and MCP use Node built-ins. Optional backends activate separately. Use `npm ci` for the original TypeScript CLI, interactive mode and legacy plugins.
+
+```sh
+node bin/craw.js direct https://example.com
+node bin/craw.js serve
+node bin/craw.js mcp
+node bin/craw.js companion
+```
+
+The dashboard runs at http://127.0.0.1:8787. The Rust companion requires Cargo. See [interfaces and setup](docs/index.md) and [live CLI proof](oujiji/direct-proof.jsonl).
+
 ## Use
 
 ```bash
@@ -17,7 +30,7 @@ npx @agnamo/craw firecrawl scrape https://example.com
 
 `craw` with no arguments opens the interactive TUI. Use `p` for the command palette, `/` for slash commands, click or arrows to move, Enter to run, `l` for plugin menus, and `q` to quit. `/scrape <url>` runs the host scraper in place.
 
-`craw scrape` writes `storage/datasets/default/stream.jsonl`, `storage/key_value_stores/default/CONTEXT.json`, and `CARD.json` in the current working directory.
+`craw direct` prints JSON to stdout. `craw scrape` writes `storage/datasets/default/stream.jsonl`, `storage/key_value_stores/default/CONTEXT.json`, and `CARD.json` in the current working directory.
 
 ## Optional Layers
 
@@ -107,19 +120,9 @@ Discovery checks:
 
 Host, Firecrawl, and Bright Data register as loadable plugins with `scrape`/`doctor` hooks. `craw-jobs` loads from `unjobbed` when that package is a dependency, listed in `craw.plugins`, present under `./plugins/`, or found at the sibling `Plugins/unjobbed` checkout.
 
-## Sync
+## Hosting
 
-- GitHub repo: https://github.com/LuxDevNet/craw
-- npm package: `@agnamo/craw`
-- Cloudflare public site: https://agnamo-craw.agnamo.workers.dev
-
-The Cloudflare site serves static files from `site/` through Worker `agnamo-craw` and R2 bucket `agnamo-craw`. `GET /plugins.json` exposes the Craw plugin manifest feed for marketplace discovery.
-
-Deploy the site and Worker with one command:
-
-```bash
-npm run deploy:site
-```
+The site uses the repository static assets and a separate authenticated Craw host. See [the connection contract](docs/index.md). Deployment is manual.
 
 ## Apify Actor
 

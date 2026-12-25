@@ -1,0 +1,7 @@
+{
+  "container": "min(94%,1510px)",
+  "radius": "12px",
+  "gap": "18px",
+  "mobile": "600px",
+  "tablet": "850px"
+}
