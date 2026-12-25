@@ -1,0 +1,33 @@
+name: Check public Craw distribution
+on:
+  push:
+    branches: [release/craw-0.2.0]
+    paths: [.github/workflows/distribution.yml]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: boat-small
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Read public package metadata
+        run: |
+          for name in @agnamo/craw @agnamo/cognitium @agnamo/kirby noa-agent; do
+            npm view "$name" version bin engines exports repository dist.integrity --json || echo "Unavailable $name"
+          done
+          npm view @agnamo/cognitium readme | head -c 7500 || true
+      - name: Check public pages using Craw
+        run: |
+          node bin/craw.js direct https://agnamo.com/ https://craw.agnamo.com/ > agnamo.json || true
+          node -e 'for(const r of require("./agnamo.json").records) console.log(JSON.stringify(r).slice(0,12000));console.log(require("./agnamo.json").errors)'
+          curl -sS --max-time 12 https://craw.agnamo.com/api/v1/capabilities -w ' HTTP %{http_code}' | head -c 900 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agnamo-scrape
+          path: agnamo.json
