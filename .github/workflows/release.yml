@@ -18,9 +18,15 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use the current npm trusted publishing client
+        run: |
+          npm install -g npm@latest --ignore-scripts
+          npm --version
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}"
       - name: Verify the public release and its tested source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,7 +43,7 @@ jobs:
           file=./agnamo-craw-0.2.2.tgz
           expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
           if ! npm view @agnamo/craw@0.2.2 dist.integrity --prefer-online >/dev/null 2>&1; then
-            npm publish "$file" --ignore-scripts --access public --registry=https://registry.npmjs.org
+            npm publish "$file" --ignore-scripts --access public --loglevel=http
           fi
           for n in {1..18}; do
             if [ "$(npm view @agnamo/craw@latest dist.integrity --prefer-online)" = "$expected" ]; then
