@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "agent": "noa",
+  "host": "craw.agnamo.com",
+  "interfaces": {
+    "cli": "bin/craw.js",
+    "rest": "src/http.mjs",
+    "mcp": "mcp/server.mjs",
+    "web": "site/index.html",
+    "companion": "cli/companion/src/main.rs"
+  },
+  "workflows": {
+    "craw.scrape": "src/direct.mjs",
+    "noa.ask": "plugin/adapters.mjs",
+    "kirby.run": "plugin/adapters.mjs",
+    "unjobbed.run": "plugin/adapters.mjs"
+  }
+}

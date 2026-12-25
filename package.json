@@ -9,7 +9,7 @@
     "type": "git",
     "url": "https://github.com/LuxDevNet/craw.git"
   },
-  "homepage": "https://agnamo-craw.agnamo.workers.dev",
+  "homepage": "https://craw.agnamo.com",
   "craw": {
     "plugins": []
   },
@@ -27,7 +27,15 @@
     "site",
     "workers",
     "wrangler.jsonc",
-    "README.md"
+    "README.md",
+    "cli",
+    "mcp",
+    "plugin",
+    "spine",
+    "ludvig",
+    "docs",
+    "oujiji",
+    "!cli/companion/target"
   ],
   "publishConfig": {
     "access": "public"
@@ -51,7 +59,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
-    "deploy:site": "node scripts/deploy-site.mjs"
+    "test:core": "node --test oujiji/*.test.mjs",
+    "craw": "node bin/craw.js"
   },
   "dependencies": {
     "apify": "^3.7.2",

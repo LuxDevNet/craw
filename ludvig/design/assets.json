@@ -1,0 +1,6 @@
+{
+  "heading": "Inter, \"Helvetica Neue\", Arial, sans-serif",
+  "mono": "ui-monospace, \"SFMono-Regular\", Consolas, monospace",
+  "globe": "canvas#globe",
+  "mark": ".brand i"
+}

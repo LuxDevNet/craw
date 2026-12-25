@@ -4,20 +4,21 @@
   "main": "workers/craw-site.js",
   "compatibility_date": "2026-10-30",
   "observability": {
-    "enabled": true,
-    "logs": {
-      "enabled": true,
-      "head_sampling_rate": 1
-    },
-    "traces": {
-      "enabled": true,
-      "head_sampling_rate": 1
-    }
+    "enabled": false
   },
-  "r2_buckets": [
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/mcp"
+    ]
+  },
+  "routes": [
     {
-      "binding": "ASSETS_BUCKET",
-      "bucket_name": "agnamo-craw"
+      "pattern": "craw.agnamo.com",
+      "custom_domain": true
     }
-  ]
+  ],
+  "workers_dev": false
 }

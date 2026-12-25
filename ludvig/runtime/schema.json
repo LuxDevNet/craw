@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "version",
+    "defaultTheme",
+    "design",
+    "output"
+  ],
+  "properties": {
+    "id": {
+      "const": "craw"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "defaultTheme": {
+      "enum": [
+        "ink",
+        "paper"
+      ]
+    },
+    "design": {
+      "type": "object",
+      "required": [
+        "theme",
+        "layout",
+        "interaction",
+        "assets"
+      ],
+      "properties": {
+        "theme": {
+          "const": "design/theme.json"
+        },
+        "layout": {
+          "const": "design/layout.json"
+        },
+        "interaction": {
+          "const": "design/interaction.json"
+        },
+        "assets": {
+          "const": "design/assets.json"
+        }
+      }
+    },
+    "output": {
+      "const": "site/styles.css"
+    }
+  }
+}

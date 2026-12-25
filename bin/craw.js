@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-import {spawnSync} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 const [cmd,...args]=process.argv.slice(2)
-if(cmd==='direct'||(cmd==='scrape'&&args.length&&!args.some(x=>x.startsWith('-')))){
+if(cmd==='direct'){
   const {direct}=await import('../src/direct.mjs')
   const data=await direct({startUrls:args})
   console.log(JSON.stringify(data,null,2))
-  if(data.errors.length)process.exitCode=1
+  process.exitCode=data.errors.length?1:0
 }else if(['serve','mcp','ask','jobs','kirby','vm','vms','companion','run','api'].includes(cmd)){
   await (await import('../cli/main.mjs')).main(cmd,args)
 }else{
-  if(cmd==='help'||cmd==='--help')console.log('craw direct URL... | serve | mcp | ask PROMPT | jobs KEYWORDS | kirby URL | vms | vm ID URL... | companion | run JSON | api JSON')
-  const result=spawnSync(process.execPath,['--import','tsx',fileURLToPath(new URL('../src/cli.ts',import.meta.url)),...process.argv.slice(2)],{stdio:'inherit'})
-  process.exitCode=result.status??1
+if(cmd==='help'||cmd==='--help')console.log('craw direct URL... | serve | mcp | ask PROMPT | jobs KEYWORDS | kirby URL | vms | vm ID URL... | companion | run JSON | api JSON')
+const here = path.dirname(fileURLToPath(import.meta.url));
+const cli = path.resolve(here, "../src/cli.ts");
+const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...process.argv.slice(2)], {
+  stdio: "inherit",
+});
+
+process.exit(result.status ?? 1);
+
 }

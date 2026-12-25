@@ -1,0 +1,24 @@
+{
+  "ink": {
+    "bg": "#040907",
+    "fg": "#f2fff5",
+    "dim": "#a3b9ae",
+    "line": "#34473f",
+    "panel": "#0b1411",
+    "accent": "#b8ff00",
+    "glow": "#257f72",
+    "field": "#07100d",
+    "onAccent": "#111809"
+  },
+  "paper": {
+    "bg": "#f5f2eb",
+    "fg": "#191618",
+    "dim": "#695761",
+    "line": "#cebec3",
+    "panel": "#fffdfa",
+    "accent": "#883451",
+    "glow": "#dfa6bd",
+    "field": "#f7f1ed",
+    "onAccent": "#ffffff"
+  }
+}

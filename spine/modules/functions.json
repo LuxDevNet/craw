@@ -1,0 +1,6 @@
+{
+  "craw.scrape": "src/direct.mjs",
+  "noa.ask": "plugin/adapters.mjs",
+  "kirby.run": "plugin/adapters.mjs",
+  "unjobbed.run": "plugin/adapters.mjs"
+}
